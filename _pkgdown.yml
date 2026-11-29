@@ -18,10 +18,18 @@ reference:
       - form_references
       - print.form_model
       - print.form_model_check
+  - title: Reference data classes
+    contents: [reference_configuration-class, reference_source-class, reference_index-class, mapping_configuration-class, mapping_references-class, reference_env-class]
+  - title: Reference configurations and catalogues
+    contents: [reference_schema, read_reference_configuration, reference_source, print.reference_source, read_reference_catalogue, get_reference_tables, prepare_model_references]
+  - title: Lookups
+    contents: [resolve_reference_lookups, reference_index, reference_match_rows, normalized_name_key]
+  - title: Catalogue mappings
+    contents: [mapping_schema, read_mapping_configuration, resolve_mapping_lookups, prepare_mapping_references, map_reference_values]
 articles:
   - title: Guides
     navbar: Guides
-    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages]
+    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, references, mapping, resources]
 navbar:
   structure:
     left: [intro, reference, articles, news, coverage, community]
@@ -38,6 +46,12 @@ navbar:
           href: articles/model-specification.html
         - text: Distributing models in a downstream package
           href: articles/downstream-packages.html
+        - text: Work with reference catalogues
+          href: articles/references.html
+        - text: Catalogue mapping contract
+          href: articles/mapping.html
+        - text: Package resources
+          href: articles/resources.html
     coverage:
       text: Coverage
       href: https://app.codecov.io/gh/ultreia-io/form.model
