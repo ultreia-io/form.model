@@ -148,3 +148,9 @@ if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   cat("Open the function reference with `help(package = \"form.model\")`.\n")
 }
 ```
+
+## Continue with reference data
+
+The survey form model declares lookups for stations, observers and contacts.
+See [Work with reference catalogues](references.html) to prepare those lookups,
+or [Package resources](resources.html) to download the complete survey example.

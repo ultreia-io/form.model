@@ -84,10 +84,10 @@ See `?form_fields`, `?form_field`, `?form_layout` and `?form_references` for det
 
 ## Pass models and dependencies explicitly
 
-A future validator accepts a model, submitted data, and caller-supplied reference snapshots.
+A validator can accept a form model, submitted data and references prepared with `prepare_model_references()`.
 
 A form package must not fetch snapshots, connect to a database, or write files during package loading.
 
-Keep concrete domain definitions in the downstream package. Keep loader destinations and mappings in loader packages.
+Keep concrete form models, catalogue configurations and mappings with their downstream packages.
 
 Run model checks in downstream tests for every shipped resource. Reserve validation equivalence tests for the full proof.

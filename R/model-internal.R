@@ -1,38 +1,135 @@
-#' Read the model-definition schema
-#' @param version Schema version; currently `"1.0.0"`.
-#' @return The schema as a nested list. Unsupported versions raise `model_form_error`.
-#' @details Uses the package's `form.model/schema/1` dialect, not JSON Schema.
-#' @examples
-#' # Inspect the supported schema contract version.
-#' form_schema()$contract_version
-#' @export
-form_schema <- function(version = "1.0.0") {
-  text_arg(version, "version")
-  if (!identical(version, "1.0.0")) abort_model("<schema>", "version", "unsupported schema version")
-  read_yaml_data(form_resource("schema/model-1.0.0.yaml", "form.model"))
+# Arguments and diagnostics --------------------------------------------------
+
+#' Signal a model error
+#' @param resource Source label.
+#' @param path Location within the source.
+#' @param message Error message.
+#' @param diagnostics Optional definition diagnostics.
+#' @return Raises `model_form_error` carrying the supplied context.
+#' @keywords internal
+abort_model <- function(resource, path, message, diagnostics = NULL) {
+  stop(structure(list(message = paste0(resource, ": ", path, ": ", message),
+                      call = NULL, resource = resource, path = path,
+                      diagnostics = diagnostics),
+                 class = c("model_form_error", "error", "condition")))
 }
 
-#' Check value attributes
-#' @param x Any R object.
-#' @return Whether attributes are absent or limited to names.
+#' Require a nonempty string
+#' @param x Value to check; whitespace is not trimmed.
+#' @param name Argument name for errors.
+#' @return Returns silently on success; raises `model_form_error` otherwise.
 #' @keywords internal
-plain <- function(x) all(names(attributes(x)) %in% "names")
-#' Check a schema scalar type
-#' @param x Value to check without coercion.
-#' @param type `string`, `boolean`, `number`, `integer`, or `scalar`.
-#' @return Whether `x` is one nonmissing, unclassed value of the requested type.
-#'   Numbers must be finite; `scalar` accepts text, logicals and numbers.
-#' @keywords internal
-scalar_type <- function(x, type) {
-  if (!is.atomic(x) || !plain(x) || length(x) != 1L || is.na(x)) return(FALSE)
-  switch(type,
-    string = is.character(x),
-    boolean = is.logical(x),
-    number = is.numeric(x) && is.finite(x),
-    integer = is.numeric(x) && is.finite(x) && x == floor(x),
-    scalar = is.character(x) || is.logical(x) || (is.numeric(x) && is.finite(x)),
-    FALSE)
+text_arg <- function(x, name) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) {
+    abort_model("<argument>", name, "expected one nonempty string")
+  }
 }
+
+#' Check a model argument's shape
+#' @param model Object passed to an accessor.
+#' @return Returns silently for a `form_model` with required top-level properties;
+#'   otherwise raises `model_form_error`. Does not recheck the definition.
+#' @keywords internal
+model_arg <- function(model) {
+  required <- c("schema_version", "form", "sheets")
+  if (!inherits(model, "form_model") || !is.list(model) ||
+      !all(required %in% names(model)) ||
+      !"references" %in% names(model)) {
+    abort_model("<argument>", "model", "expected a form_model; use as_form_model()")
+  }
+}
+
+# YAML parsing ---------------------------------------------------------------
+
+#' Read restricted YAML as data
+#' @param path UTF-8 YAML file.
+#' @return Parsed data: named lists for mappings and unnamed lists for sequences.
+#' @details Uses YAML 1.1 types without expression evaluation. Invalid syntax,
+#'   non-string keys and parser warnings raise `model_form_error`.
+#' @keywords internal
+read_yaml_data <- function(path) {
+  text_arg(path, "path")
+  if (!file.exists(path) || dir.exists(path)) abort_model(path, "$", "file does not exist or is not a regular file")
+  tryCatch({
+    text <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    yaml_profile(text, path)
+    # Keep sequences as lists and check map key types before string conversion.
+    handler_error <- NULL
+    handlers <- list(seq = identity, map = function(x) {
+      keys <- attr(x, "keys")
+      if (!all(vapply(keys, function(k) is.character(k) && length(k) == 1L && !is.na(k), logical(1)))) {
+        handler_error <<- "mapping keys must be strings; quote numeric or boolean codes"
+        return(x)
+      }
+      attr(x, "keys") <- NULL
+      names(x) <- vapply(keys, identity, character(1))
+      x
+    })
+    result <- withCallingHandlers(yaml::yaml.load(text, as.named.list = FALSE,
+      handlers = handlers, eval.expr = FALSE), warning = function(w) stop(conditionMessage(w)))
+    if (!is.null(handler_error)) abort_model(path, "$", handler_error)
+    result
+  }, error = function(e) {
+    if (inherits(e, "model_form_error")) stop(e)
+    abort_model(path, "$", conditionMessage(e))
+  })
+}
+
+#' Check restricted YAML syntax
+#' @param text YAML source text.
+#' @param resource Source label for errors.
+#' @details Rejects tags, anchors, aliases, merges, directives and document markers
+#'   outside quoted strings, comments and block scalars. Parsing happens separately.
+#' @return Returns silently on success; raises `model_form_error` otherwise.
+#' @keywords internal
+yaml_profile <- function(text, resource) {
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  quote <- ""
+  block <- NULL
+  for (i in seq_along(lines)) {
+    line <- lines[[i]]
+    indent <- nchar(line) - nchar(sub("^ *", "", line))
+    if (!is.null(block)) {
+      if (!nzchar(trimws(line)) || indent > block) next
+      block <- NULL
+    }
+    chars <- strsplit(line, "", fixed = TRUE)[[1L]]
+    visible <- ""
+    j <- 1L
+    while (j <= length(chars)) {
+      ch <- chars[[j]]
+      if (nzchar(quote)) {
+        if (quote == '"' && ch == "\\") {
+          j <- j + 2L
+          next
+        }
+        if (ch == quote) {
+          if (quote == "'" && j < length(chars) && chars[[j + 1L]] == "'") {
+            j <- j + 2L
+            next
+          }
+          quote <- ""
+        }
+        visible <- paste0(visible, " ")
+      } else if (ch %in% c("'", '"') &&
+                 (j == 1L || grepl("[[:space:]:,\\[{?-]$", visible))) {
+        quote <- ch
+        visible <- paste0(visible, "Q")
+      } else {
+        if (ch == "#" && (j == 1L || grepl("[[:space:]]$", visible))) break
+        visible <- paste0(visible, ch)
+      }
+      j <- j + 1L
+    }
+    if (grepl("(^[[:space:]]*([-?][[:space:]]+)?|:[[:space:]]+|[\\[{,][[:space:]]*)[!&*]|(^|[[:space:],{])<<[[:space:]]*:|^%|^---|^\\.\\.\\.", visible)) {
+      abort_model(resource, paste0("$ (line ", i, ")"),
+                  "YAML tags, anchors, aliases, merges, directives and document markers are unsupported")
+    }
+    if (grepl("[|>][-+0-9]*[[:space:]]*$", visible)) block <- indent
+  }
+}
+
+# Schema checks --------------------------------------------------------------
 
 #' Collect schema diagnostics
 #' @param x Definition value.
@@ -87,6 +184,31 @@ schema_check <- function(x, node, definitions, path, add) {
   }
   invisible(NULL)
 }
+
+#' Check a schema scalar type
+#' @param x Value to check without coercion.
+#' @param type `string`, `boolean`, `number`, `integer`, or `scalar`.
+#' @return Whether `x` is one nonmissing, unclassed value of the requested type.
+#'   Numbers must be finite; `scalar` accepts text, logicals and numbers.
+#' @keywords internal
+scalar_type <- function(x, type) {
+  if (!is.atomic(x) || !plain(x) || length(x) != 1L || is.na(x)) return(FALSE)
+  switch(type,
+    string = is.character(x),
+    boolean = is.logical(x),
+    number = is.numeric(x) && is.finite(x),
+    integer = is.numeric(x) && is.finite(x) && x == floor(x),
+    scalar = is.character(x) || is.logical(x) || (is.numeric(x) && is.finite(x)),
+    FALSE)
+}
+
+#' Check value attributes
+#' @param x Any R object.
+#' @return Whether attributes are absent or limited to names.
+#' @keywords internal
+plain <- function(x) all(names(attributes(x)) %in% "names")
+
+# Model consistency ----------------------------------------------------------
 
 #' Collect model consistency diagnostics
 #' @param d Definition that has passed schema checking.
@@ -282,48 +404,15 @@ semantic_check <- function(d, add) {
   }
 }
 
-#' Check a form definition
-#' @param definition Named list following [`form_schema()`][form.model::form_schema]; sequences are unnamed lists.
-#' @param resource Source label for diagnostics.
-#' @return A `form_model_check` with `valid` and a `diagnostics` data frame
-#'   containing `resource`, `path` and `message` columns.
-#' @details Checks schema structure, then model consistency if structure passes.
-#'   Invalid definitions return diagnostics; invalid arguments raise `model_form_error`.
-#'   Submitted data is not checked.
-#' @examples
-#' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Check the structure and consistency of the definition.
-#' check_form_model(form_definition(model_definition))
-#' @export
-check_form_model <- function(definition, resource = "<list>") {
-  text_arg(resource, "resource")
-  diagnostics <- data.frame(resource = character(), path = character(), message = character(), stringsAsFactors = FALSE)
-  # Append one finding with the source label captured by this check.
-  add <- function(path, message) {
-    diagnostics[nrow(diagnostics) + 1L, ] <<- list(resource, path, message)
-  }
-  schema <- form_schema()
-  schema_check(definition, schema$definitions[[schema$root]], schema$definitions, "$", add)
-  if (!nrow(diagnostics)) semantic_check(definition, add)
-  structure(list(valid = nrow(diagnostics) == 0L, diagnostics = diagnostics), class = "form_model_check")
-}
+# Layout helpers -------------------------------------------------------------
 
-#' Construct a checked model
-#' @inheritParams check_form_model
-#' @return The definition as a `form_model` list, without the source label.
-#'   Invalid definitions raise `model_form_error` with diagnostics.
-#' @examples
-#' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Construct a checked model from the definition.
-#' as_form_model(form_definition(model_definition))
-#' @export
-as_form_model <- function(definition, resource = "<list>") {
-  result <- check_form_model(definition, resource)
-  if (!result$valid) {
-    first <- result$diagnostics[1L, ]
-    abort_model(resource, first$path, first$message, result$diagnostics)
-  }
-  structure(definition, class = "form_model")
+#' Decode a checked cell location
+#' @param location Uppercase A1-style address already checked by the schema.
+#' @return List with one-based numeric `row` and `column` coordinates.
+#' @keywords internal
+cell_coordinates <- function(location) {
+  letters <- sub("[0-9]+$", "", location)
+  list(row = as.numeric(sub("^[A-Z]+", "", location)),
+       column = Reduce(function(value, digit) value * 26 + digit,
+                       utf8ToInt(letters) - utf8ToInt("A") + 1, init = 0))
 }

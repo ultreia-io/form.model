@@ -6,13 +6,18 @@
 
 The files organize functions in one package namespace. You do not source each file separately.
 
-| File                   | Responsibility                                  |
-| ---------------------- | ----------------------------------------------- |
-| `read.R`               | Locate resources and parse YAML.                |
-| `check.R`              | Check definitions and construct checked models. |
-| `inspect.R`            | Retrieve model properties and print summaries.  |
-| `values.R`             | Provide shared field-type checks.               |
-| `form.model-package.R` | Provide package-level documentation.            |
+Each public API file contains its functions and their documentation. The matching
+`-internal.R` file groups private helpers by concern.
+
+| File                    | Responsibility                                                         |
+|-------------------------|------------------------------------------------------------------------|
+| `model.R`               | Load, check and inspect form models and check field types.              |
+| `model-internal.R`      | Parse YAML, check schemas and model consistency, and decode layouts.    |
+| `references.R`          | Read reference configurations, retrieve tables and prepare lookups.     |
+| `references-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
+| `mapping.R`             | Read mappings, prepare catalogues and resolve correspondences.          |
+| `mapping-internal.R`    | Check mappings and read correspondence files.                           |
+| `form.model-package.R`  | Provide package-level documentation.                                   |
 
 Loading follows this call sequence:
 
@@ -63,7 +68,10 @@ Archives and check output stay in `build/`.
 
 Review coverage gaps for missing behaviour. Check installed resources, runnable examples, and website navigation.
 
-Keep the YAML schema authoritative. Semantic invariants live in R and must have focused behavioural tests.
+Keep the versioned model, reference and mapping schemas authoritative. Semantic invariants live in R and must have focused behavioural tests.
+
+If you want to update the survey catalogue data, see the instructions in `inst/examples/survey/README.md`.
+The site build publishes the packaged schemas and examples as downloads.
 
 ## GitHub Release
 

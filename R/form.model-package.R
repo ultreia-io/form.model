@@ -1,6 +1,6 @@
-#' Neutral versioned form definitions
+#' Versioned form models and reference catalogues
 #'
-#' Load explicit YAML resources and check their definitions. This package never
-#' validates submitted workbooks, evaluates rules, or supplies reference data.
+#' Load and check YAML form models. Retrieve catalogue tables and prepare text
+#' lookups, including aliases. Map reference values between catalogues.
 #' @keywords internal
 "_PACKAGE"
