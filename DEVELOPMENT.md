@@ -50,9 +50,12 @@ This generates documentation, runs tests, builds and checks the archive with `--
 
 Local and CI checks share the CRAN mirror settings in `tools/check.Renviron`. All CRAN checks remain enabled.
 
-The **Build** workflow measures coverage with `covr` on Linux after successful checks and uploads it to Codecov.
+Pushes to `develop` and `feature/` branches run **Build** on Linux with the release version of R.
+After the checks pass, Build measures coverage with `covr` and uploads it to Codecov.
 
-The README coverage badges links to the Codecov report.
+Run **Actions → Check All Platforms** to check Linux with R release and R-devel, macOS, and Windows on demand.
+
+The README coverage badges link to the Codecov report.
 
 Archives and check output stay in `build/`.
 
@@ -75,18 +78,15 @@ Keep the YAML schema authoritative. Semantic invariants live in R and must have 
 
    1. Open **Actions → Start Release**.
    2. Click **Run workflow**, select `develop`, then click **Run workflow** to confirm.
-   3. Open the release PR created by the workflow.
+   3. Wait for Start Release to check all four environments, save the checked Linux archive and open the release PR.
 
 3. **Merge the release PR:**
 
-   1. **Wait for the checks:** all checks on the release PR must be green.
-   2. **Merge:** click **Merge pull request**, then **Confirm merge**.
-   3. Merging automatically starts the **Publish Release** workflow.
+   1. Review the release PR and click **Merge pull request**, then **Confirm merge**.
+   2. Merging automatically starts the **Publish Release** workflow.
 
-The **Publish Release** workflow:
-
-1. Publishes the package archive, checksum and documentation.
-2. **Submits the same archive to CRAN**.
+**Publish Release** verifies that the merged files match the checked commit. It publishes the checked
+Linux archive and its checksum on GitHub, submits the same archive to CRAN, and deploys the documentation.
 
 ## Manual CRAN submission
 
