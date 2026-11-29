@@ -1,4 +1,4 @@
-# Serve packaged catalogue bytes through mocked curl calls, without network access.
+# Serve packaged catalogue bytes through mocked form.model downloads, without network access.
 mock_reference_downloads <- function(failure = NULL, envir = parent.frame()) {
   fixture_directory <- system.file("examples", "survey", "catalogue", "code_lists", package = "form.model")
   requests <- new.env(parent = emptyenv())
@@ -11,20 +11,20 @@ mock_reference_downloads <- function(failure = NULL, envir = parent.frame()) {
     invisible(resource_path)
   }
   local_mocked_bindings(
-    curl_fetch_disk = function(url, path, handle) {
-      copy_response(url, path)
+    download_reference_http_file = function(handle, destination) {
+      copy_response(curl::handle_data(handle)$url, destination)
       if (identical(failure, "single-transport")) stop("simulated connection failure")
       list(status_code = if (identical(failure, "single-http")) 404L else 200L)
     },
-    multi_download = function(urls, destfiles, progress) {
-      requests$batches <- c(requests$batches, list(vapply(urls, function(handle)
-        curl::handle_data(handle)$url, character(1))))
-      for (i in seq_along(urls)) copy_response(curl::handle_data(urls[[i]])$url, destfiles[[i]])
+    download_reference_http_files = function(handles, destinations) {
+      urls <- vapply(handles, function(handle) curl::handle_data(handle)$url, character(1))
+      requests$batches <- c(requests$batches, list(urls))
+      for (i in seq_along(urls)) copy_response(urls[[i]], destinations[[i]])
       if (identical(failure, "transport")) stop("simulated connection failure")
-      if (identical(failure, "checksum")) writeLines("corrupted", destfiles[[length(destfiles)]])
+      if (identical(failure, "checksum")) writeLines("corrupted", destinations[[length(destinations)]])
       data.frame(success = rep(!identical(failure, "download"), length(urls)),
         status_code = rep(if (identical(failure, "http")) 503L else 200L, length(urls)))
-    }, .package = "curl", .env = envir)
+    }, .package = "form.model", .env = envir)
   requests
 }
 
@@ -101,14 +101,14 @@ test_that("cache replacement preserves the old file when rename fails", {
     target_path <- file.path(cache_directory, "target")
     writeLines("new", staged_path)
     writeLines("old", target_path)
-    original_rename <- base::file.rename
+    original_rename <- rename_reference_cache_file
     rename_count <- 0L
-    local_mocked_bindings(file.rename = function(from, to) {
+    local_mocked_bindings(rename_reference_cache_file = function(from, to) {
       rename_count <<- rename_count + 1L
       if (rename_count == 1L || (failure == "backup" && rename_count == 2L) ||
           (failure == "install" && rename_count == 3L)) return(FALSE)
       original_rename(from, to)
-    }, .package = "base")
+    }, .package = "form.model")
     if (failure == "initial") {
       replace_cache_file(staged_path, target_path)
       expect_identical(readLines(target_path), "new")

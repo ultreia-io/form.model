@@ -44,3 +44,25 @@ test_that("forms without references need no catalogue retrieval", {
   expect_identical(form.model::form_definition(prepared_references$model), form_definition)
   expect_null(attr(form_model, "reference_lookups"))
 })
+
+test_that("model references reuse loaded catalogue tables and reject incomplete snapshots", {
+  form_model <- example_model()
+  configuration <- read_reference_configuration(system.file(
+    "examples", "survey", "references.yaml", package = "form.model"))
+  cache_directory <- withr::local_tempdir()
+  for (catalogue in names(configuration$catalogues))
+    configuration$catalogues[[catalogue]]$source$cache <- cache_directory
+  catalogues <- list(
+    code_lists = get_reference_tables(c("stations", "observers"), configuration$catalogues$code_lists$source),
+    registries = get_reference_tables("contacts", configuration$catalogues$registries$source))
+  local_mocked_bindings(get_reference_tables = function(...) stop("Unexpected retrieval"))
+
+  prepared <- prepare_model_references(form_model, configuration, offline = TRUE, catalogues = catalogues)
+  station_lookup <- prepared$references[["code_lists/stations/code"]]
+  station_rows <- reference_match_rows(station_lookup, "OLD-STATION")[[1L]]
+  expect_identical(station_lookup$data$code[station_rows], "001")
+
+  catalogues$code_lists$data$observers <- NULL
+  expect_error(prepare_model_references(form_model, configuration, offline = TRUE, catalogues = catalogues),
+    "Missing loaded tables in code_lists: observers", fixed = TRUE)
+})

@@ -157,9 +157,9 @@ reference_environment_value <- function(variable, prompt = FALSE) {
     stop("!env must name a valid environment variable.", call. = FALSE)
   value <- Sys.getenv(variable, unset = "")
   if (!nzchar(value) && prompt) {
-    if (!requireNamespace("askpass", quietly = TRUE))
+    if (!has_reference_password_prompt())
       stop("Install askpass to use the secure password prompt.", call. = FALSE)
-    value <- askpass::askpass(paste("Password for", variable))
+    value <- prompt_reference_password(variable)
     if (is.null(value)) stop("Password entry cancelled.", call. = FALSE)
     if (length(value) != 1L || is.na(value) || !nzchar(value))
       stop("Password must not be empty.", call. = FALSE)
@@ -168,6 +168,17 @@ reference_environment_value <- function(variable, prompt = FALSE) {
     stop("Environment variable ", variable, " is missing or empty.", call. = FALSE)
   value
 }
+
+#' Check whether secure password prompting is available
+#' @return TRUE when askpass can be loaded.
+#' @keywords internal
+has_reference_password_prompt <- function() requireNamespace("askpass", quietly = TRUE)
+
+#' Prompt for a missing catalogue password
+#' @param variable Name of the environment variable for the password.
+#' @return The user's reply from askpass.
+#' @keywords internal
+prompt_reference_password <- function(variable) askpass::askpass(paste("Password for", variable))
 
 #' Resolve HTTP headers without persisting credentials
 #' @param headers Named strings or a function returning them.
@@ -308,7 +319,7 @@ cached_reference_files <- function(source, selected, directory, offline) {
     staged <- vapply(batch, function(i) tempfile("download-", tmpdir = directory), character(1))
     staged_files <- c(staged_files, staged)
     handles <- lapply(selected$csv_path[batch], function(path) reference_request_handle(source, path))
-    result <- tryCatch(curl::multi_download(handles, destfiles = staged, progress = FALSE),
+    result <- tryCatch(download_reference_http_files(handles, staged),
                        error = function(e) NULL)
     if (is.null(result)) stop("Could not download reference resources.", call. = FALSE)
     for (j in seq_along(batch)) {
@@ -365,7 +376,7 @@ fetch_reference_file <- function(source, path, destination) {
     return(invisible(destination))
   }
   handle <- reference_request_handle(source, path)
-  result <- tryCatch(curl::curl_fetch_disk(curl::handle_data(handle)$url, destination, handle),
+  result <- tryCatch(download_reference_http_file(handle, destination),
                      error = function(e) NULL)
   if (is.null(result)) stop("Could not download reference resource: ", path, call. = FALSE)
   if (result$status_code != 200L)
@@ -387,8 +398,35 @@ reference_request_handle <- function(source, path) {
                              timeout = source$timeout, connecttimeout = min(source$timeout, 15),
                              followlocation = !length(headers), maxredirs = 5,
                              protocols = 3L, redir_protocols = 3L)
-  if (length(headers)) curl::handle_setheaders(handle, .list = as.list(headers))
+  if (length(headers)) set_reference_request_headers(handle, as.list(headers))
   handle
+}
+
+#' Download one reference file with a configured HTTP handle
+#' @param handle Configured curl handle.
+#' @param destination Path for the response body.
+#' @return The curl response metadata.
+#' @keywords internal
+download_reference_http_file <- function(handle, destination) {
+  curl::curl_fetch_disk(curl::handle_data(handle)$url, destination, handle)
+}
+
+#' Download a batch of reference files
+#' @param handles Configured curl handles.
+#' @param destinations Paths for the response bodies.
+#' @return The curl transfer results in input order.
+#' @keywords internal
+download_reference_http_files <- function(handles, destinations) {
+  curl::multi_download(handles, destfiles = destinations, progress = FALSE)
+}
+
+#' Apply headers to a reference request
+#' @param handle Configured curl handle.
+#' @param headers Named list of HTTP headers.
+#' @return The updated curl handle, invisibly.
+#' @keywords internal
+set_reference_request_headers <- function(handle, headers) {
+  curl::handle_setheaders(handle, .list = headers)
 }
 
 # File and cache helpers ----------------------------------------------------
@@ -449,17 +487,24 @@ reference_hash_matches <- function(path, checksum) {
 #' @keywords internal
 replace_cache_file <- function(staged, target) {
   # POSIX rename replaces atomically. Windows requires moving the old file first.
-  if (suppressWarnings(file.rename(staged, target))) return(invisible(target))
+  if (suppressWarnings(rename_reference_cache_file(staged, target))) return(invisible(target))
   backup <- tempfile("previous-", tmpdir = dirname(target))
-  if (file.exists(target) && !file.rename(target, backup))
+  if (file.exists(target) && !rename_reference_cache_file(target, backup))
     stop("Cannot preserve the previous cache file.", call. = FALSE)
-  if (!file.rename(staged, target)) {
-    if (file.exists(backup)) file.rename(backup, target)
+  if (!rename_reference_cache_file(staged, target)) {
+    if (file.exists(backup)) rename_reference_cache_file(backup, target)
     stop("Cannot install the downloaded cache file.", call. = FALSE)
   }
   unlink(backup)
   invisible(target)
 }
+
+#' Rename a reference cache file
+#' @param from Source file path.
+#' @param to Destination file path.
+#' @return TRUE if the rename succeeds.
+#' @keywords internal
+rename_reference_cache_file <- function(from, to) file.rename(from, to)
 
 # Lookup indexes and values --------------------------------------------------
 

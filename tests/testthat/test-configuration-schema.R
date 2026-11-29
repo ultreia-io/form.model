@@ -121,3 +121,48 @@ test_that("the entire configuration is checked before resolving credentials", {
   writeLines(sub('SCHEMA_MISSING_PASSWORD', 'invalid-name', readLines(path), fixed = TRUE), path)
   expect_error(read_reference_configuration(path), 'valid environment variable')
 })
+
+test_that("each relative source path uses the directory of the file that declares it", {
+  directory <- withr::local_tempdir()
+  configuration_folder <- file.path(directory, "configuration")
+  override_folder <- file.path(directory, "overrides")
+  registry_directory <- file.path(configuration_folder, "registries")
+  code_list_directory <- file.path(override_folder, "code lists")
+  dir.create(registry_directory, recursive = TRUE)
+  dir.create(code_list_directory, recursive = TRUE)
+  configuration_path <- file.path(configuration_folder, "references.yaml")
+  overrides_path <- file.path(override_folder, "sources.yaml")
+  configuration <- example_configuration()
+  configuration$catalogues$code_lists$source <- list(url = "unused", cache = "code-list-cache")
+  configuration$catalogues$registries$source <- list(url = "registries", cache = "unused-cache")
+  yaml::write_yaml(configuration, configuration_path)
+  yaml::write_yaml(list(code_lists = list(url = "code lists"),
+    registries = list(cache = "registry-cache")), overrides_path)
+
+  result <- read_reference_configuration(configuration_path, sources_path = overrides_path)
+  code_lists <- result$catalogues$code_lists
+  registries <- result$catalogues$registries
+  expect_identical(code_lists$source$url, normalizePath(code_list_directory, winslash = "/"))
+  expect_identical(registries$source$url, normalizePath(registry_directory, winslash = "/"))
+  expect_identical(code_lists$source$cache,
+    file.path(normalizePath(configuration_folder, winslash = "/"), "code-list-cache"))
+  expect_identical(registries$source$cache,
+    file.path(normalizePath(override_folder, winslash = "/"), "registry-cache"))
+  expect_false(dir.exists(code_lists$source$cache))
+  expect_false(dir.exists(registries$source$cache))
+  expect_identical(code_lists$tables, configuration$catalogues$code_lists$tables)
+})
+
+test_that("source overrides reject unknown catalogues and changes outside source settings", {
+  configuration_path <- configuration_yaml(example_configuration())
+  unknown_catalogue <- configuration_yaml(list(other = list(timeout = 1)))
+  malformed_source <- configuration_yaml(list(code_lists = c("not", "a", "mapping")))
+  mismatched_property <- configuration_yaml(list(code_lists = list(tables = list(stations = "code"))))
+
+  expect_error(read_reference_configuration(configuration_path, sources_path = unknown_catalogue),
+    "Source overrides must be keyed by known catalogue names", fixed = TRUE)
+  expect_error(read_reference_configuration(configuration_path, sources_path = malformed_source),
+    "code_lists: expected source settings with unique names", fixed = TRUE)
+  expect_error(read_reference_configuration(configuration_path, sources_path = mismatched_property),
+    "unsupported property tables", fixed = TRUE)
+})

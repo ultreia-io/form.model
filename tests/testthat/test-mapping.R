@@ -263,3 +263,25 @@ test_that("results preserve configuration, catalogue, alias and correspondence p
   reused <- prepare_mapping_references(mapping, fixture$configurations, offline = TRUE)
   expect_identical(map_reference_values(reused, "stations", "station-north"), result)
 })
+
+test_that("mapping reuses loaded source and target catalogue tables", {
+  fixture <- mapping_test_fixture()
+  mapping <- mapping_test_read(fixture)
+  catalogues <- list(
+    source = list(code_lists = get_reference_tables("observers",
+      fixture$configurations$source$catalogues$code_lists$source)),
+    target = list(code_lists = get_reference_tables("observers",
+      fixture$configurations$target$catalogues$code_lists$source)))
+  local_mocked_bindings(get_reference_tables = function(...) stop("Unexpected retrieval"))
+
+  prepared <- prepare_mapping_references(mapping, fixture$configurations,
+    targets = "observers", offline = TRUE, catalogues = catalogues)
+  mapped <- map_reference_values(prepared, "observers", "former-alice", source_lookup = "id")
+  expect_identical(mapped$target_value, "ALICE")
+  expect_identical(mapped$status, "resolved")
+
+  catalogues$source$code_lists$catalogue <- catalogues$source$code_lists$catalogue[FALSE, ]
+  expect_error(prepare_mapping_references(mapping, fixture$configurations,
+    targets = "observers", offline = TRUE, catalogues = catalogues),
+    "Missing loaded tables in source/code_lists: observers", fixed = TRUE)
+})
