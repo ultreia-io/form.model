@@ -1,3 +1,8 @@
+# form.model 0.7.0
+
+* Merge `form.references` into `form.model`, adding catalogue retrieval, text lookups and mappings.
+* Streamline CI with one Linux check on development pushes, full checks before releases and one checked archive for GitHub and CRAN.
+
 # form.model 0.6.2
 
 * Fix README documentation links in the source package while keeping website links relative.

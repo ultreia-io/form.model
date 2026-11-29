@@ -1,26 +1,28 @@
 Package: form.model
-Title: Neutral Versioned Form Definitions and Workbook Layouts
-Version: 0.6.2
+Title: Versioned Form Definitions and Reference Catalogues
+Version: 0.7.0
 Authors@R:
     person("Tony", "Chemit", role = c("aut", "cre", "cph"),
            email = "dev@tchemit.fr",
            comment = c(ORCID = "0009-0007-1802-5256", URL = "https://ultreia.io"))
 Description: Loads explicit YAML resources describing versioned forms,
     fields, declarative constraints, reference requirements, and workbook
-    layouts. Checks model definitions against an installed YAML schema and
-    consistency rules, and provides value-like inspection APIs. Does not
-    validate submitted data or connect to external services.
+    layouts. Checks model definitions and prepares the reference lookups
+    they require. Retrieves and verifies reference catalogues from local or
+    authenticated sources, caches tables for offline use, and matches text
+    values with aliases and configurable matching. Resolves correspondences
+    between independently configured catalogues.
 License: LGPL-2.1
 URL: https://ultreia-io.github.io/form.model/,
     https://github.com/ultreia-io/form.model
 BugReports: https://github.com/ultreia-io/form.model/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: yaml (>= 2.3.10)
-Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+Imports: base64enc, curl, digest, stats, utils, yaml (>= 2.3.10)
+Suggests: askpass, knitr, rmarkdown, testthat (>= 3.0.0), withr
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 Config/Needs/coverage: covr, xml2
-Config/Needs/website: pkgdown
+Config/Needs/website: pkgdown, zip
 Config/roxygen2/version: 8.1.1

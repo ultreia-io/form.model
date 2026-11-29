@@ -6,13 +6,18 @@
 
 The files organize functions in one package namespace. You do not source each file separately.
 
-| File                   | Responsibility                                  |
-| ---------------------- | ----------------------------------------------- |
-| `read.R`               | Locate resources and parse YAML.                |
-| `check.R`              | Check definitions and construct checked models. |
-| `inspect.R`            | Retrieve model properties and print summaries.  |
-| `values.R`             | Provide shared field-type checks.               |
-| `form.model-package.R` | Provide package-level documentation.            |
+Each public API file contains its functions and their documentation. The matching
+`-internal.R` file groups private helpers by concern.
+
+| File                    | Responsibility                                                         |
+|-------------------------|------------------------------------------------------------------------|
+| `model.R`               | Load, check and inspect form models and check field types.              |
+| `model-internal.R`      | Parse YAML, check schemas and model consistency, and decode layouts.    |
+| `references.R`          | Read reference configurations, retrieve tables and prepare lookups.     |
+| `references-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
+| `mapping.R`             | Read mappings, prepare catalogues and resolve correspondences.          |
+| `mapping-internal.R`    | Check mappings and read correspondence files.                           |
+| `form.model-package.R`  | Provide package-level documentation.                                   |
 
 Loading follows this call sequence:
 
@@ -50,9 +55,12 @@ This generates documentation, runs tests, builds and checks the archive with `--
 
 Local and CI checks share the CRAN mirror settings in `tools/check.Renviron`. All CRAN checks remain enabled.
 
-The **Build** workflow measures coverage with `covr` on Linux after successful checks and uploads it to Codecov.
+Pushes to `develop` and `feature/` branches run **Build** on Linux with the release version of R.
+After the checks pass, Build measures coverage with `covr` and uploads it to Codecov.
 
-The README coverage badge links to the Codecov report. Website builds do not run coverage checks.
+Run **Actions → Check All Platforms** to check Linux with R release and R-devel, macOS, and Windows on demand.
+
+The README coverage badges link to the Codecov report.
 
 Archives and check output stay in `build/`.
 
@@ -60,45 +68,45 @@ Archives and check output stay in `build/`.
 
 Review coverage gaps for missing behaviour. Check installed resources, runnable examples, and website navigation.
 
-Keep the YAML schema authoritative. Semantic invariants live in R and must have focused behavioural tests.
+Keep the versioned model, reference and mapping schemas authoritative. Semantic invariants live in R and must have focused behavioural tests.
+
+If you want to update the survey catalogue data, see the instructions in `inst/examples/survey/README.md`.
+The site build publishes the packaged schemas and examples as downloads.
 
 ## GitHub Release
 
 1. **Prepare the release on `develop`:**
 
-   1. **Prepare the release files:** update the version in `DESCRIPTION`, finalize `NEWS.md` and documentation.
+   1. **Prepare the release files:** update the version in `DESCRIPTION`, finalize `NEWS.md`, `cran-comments.md` and documentation.
    2. **Perform the [local checks](#local-verification).**
-   3. **Commit the changes:** use `[form.model] Release <version>`, for example `[form.model] Release 0.2.0`.
+   3. **Commit the changes:** use `[form.model] Release <version>`.
    4. **Push the release commit.**
 
 2. **Start the release on GitHub:**
 
    1. Open **Actions → Start Release**.
    2. Click **Run workflow**, select `develop`, then click **Run workflow** to confirm.
-   3. Open the release PR created by the workflow.
+   3. Wait for Start Release to check all four environments, save the checked Linux archive and open the release PR.
 
 3. **Merge the release PR:**
 
-   1. **Wait for the checks:** all checks on the release PR must be green.
-   2. **Merge:** click **Merge pull request**, then **Confirm merge**.
-   3. Merging automatically starts the **Publish Release** workflow.
+   1. Review the release PR and click **Merge pull request**, then **Confirm merge**.
+   2. Merging automatically starts the **Publish Release** workflow.
 
-The **Publish Release** workflow:
-
-1. Publishes the package archive, checksum and documentation.
-2. **Submits the same archive to CRAN**.
+**Publish Release** verifies that the merged files match the checked commit. It publishes the checked
+Linux archive and its checksum on GitHub, submits the same archive to CRAN, and deploys the documentation.
 
 ## Manual CRAN submission
 
 Use this fallback only if the release has not already been submitted by CI.
 
-Start from a clean working tree. Replace `0.6.0` with the release version to submit.
+Start from a clean working tree. Replace `version` with the release version to submit.
 
 ```sh
 # Fetch the published release tags.
 git fetch origin --tags
 # Check out the release tag.
-git switch --detach 0.6.0
+git switch --detach version
 ```
 
 Run these commands in R from the package root, with `devtools` installed.

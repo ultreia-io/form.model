@@ -1,16 +1,17 @@
 ## Check results
 
-R CMD check --as-cran for form.model on:
+`R CMD check --as-cran` for form.model 0.7.0 passed in these environments.
 
-* Local computer: Linux (elementary OS 8), R 4.6.2.
-* GitHub Actions: Ubuntu, R 4.6.2 (release).
-* GitHub Actions: Ubuntu, R-devel (2026-11-09 r90865).
-* GitHub Actions: macOS, R 4.6.2 (release).
-* GitHub Actions: Windows, R 4.6.2 (release, UCRT).
+* Local computer — Linux Mint 22.3, R 4.6.2.
+* GitHub Actions — Ubuntu, R 4.6.2.
+* GitHub Actions — Ubuntu, R-devel (2026-11-28, r91005).
+* GitHub Actions — macOS, R 4.6.2.
+* GitHub Actions — Windows, R 4.6.2 (UCRT).
 
-Results: 0 errors, 0 warnings, 1 NOTE concerning the short interval since the previous CRAN release.
+All checks reported 0 errors, 0 warnings and 0 notes.
 
-## Resubmission
+## Release summary
 
-This resubmission fixes the invalid file URIs reported in the README for version 0.6.1.
-The README now links to the public documentation pages and remains included in the source package.
+This update brings the reference catalogue and mapping functionality from form.references into form.model. The new CRAN imports support HTTP catalogue retrieval (curl), SHA-256 verification (digest) and HTTP Basic authentication (base64enc).
+
+Consumers can use a single package to load form models, retrieve reference tables and map values between catalogues.

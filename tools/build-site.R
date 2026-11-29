@@ -2,12 +2,15 @@ pkgdown::clean_site(force = TRUE)
 pkgdown::init_site()
 pkgdown::build_site(new_process = FALSE, install = TRUE, preview = FALSE)
 
-# Publish the survey files alongside the guide for direct downloads.
-example_directory <- "docs/examples/survey"
-dir.create(example_directory, recursive = TRUE, showWarnings = FALSE)
-example_files <- file.path("inst/examples/survey", c("form.yaml", "form.xlsx", "form-empty.xlsx"))
-if (!all(file.copy(example_files, example_directory, overwrite = TRUE)))
-  stop("Could not copy the survey downloads into the website.", call. = FALSE)
+# Publish the packaged schemas and examples with their original paths.
+resource_directories <- c("schema", "examples")
+if (!all(file.copy(file.path("inst", resource_directories), "docs", recursive = TRUE)))
+  stop("Could not copy the package downloads into the website.", call. = FALSE)
+
+# Bundle the same resources for downloading together.
+package_version <- read.dcf("DESCRIPTION", fields = "Version")[[1L]]
+archive_name <- paste0("form.model-resources-", package_version, ".zip")
+zip::zipr(file.path(normalizePath("docs"), archive_name), resource_directories, root = "inst")
 
 # Include the licence file linked from the maintainer documentation.
 if (!file.copy("LICENSE", "docs/LICENSE", overwrite = TRUE))

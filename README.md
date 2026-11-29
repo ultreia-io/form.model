@@ -12,7 +12,7 @@
 
 ## About this project
 
-> `form.model` gives R packages a shared definition of the Excel forms they work with.
+> `form.model` gives R packages shared definitions and reference data for the Excel forms they work with.
 
 Read the [Terminology](https://ultreia-io.github.io/form.model/articles/terminology.html) for the concepts used throughout this documentation.
 
@@ -31,13 +31,18 @@ A form model has an identity and version, so applications can explicitly select 
 
 Consumers share the form model instead of each maintaining their own description of the form.
 
-The package is independent of any domain. Concrete forms and reference catalogues belong to the packages using it.
+## Reference catalogues
 
-Form model checks verify the definition itself. The related packages below use it to work with forms and submitted data.
+Catalogue configurations describe where to retrieve the tables, how to authenticate and how each lookup matches text.
+`prepare_model_references()` loads the tables required by a form model, verifies their checksums and prepares lookups with catalogue-owned aliases.
+Verified files can be reused offline.
+
+Catalogue mappings translate values between independently configured catalogues using explicit correspondences or shared properties.
+
+Consumers supply their own form models and catalogue configurations. Loading a form model works offline.
 
 ## Related packages
 
-- [form.references](https://github.com/ultreia-io/form.references) loads reference catalogues and resolves form model lookups.
 - [form.validation](https://github.com/ultreia-io/form.validation) validates submitted data against form models and references.
 - [form.tools](https://github.com/ultreia-io/form.tools) splits forms using form model layouts and keys.
 
@@ -77,6 +82,10 @@ The guide includes downloads of the YAML definition, populated form and empty fo
 
 ## Guides
 
+- [Work with reference catalogues](https://ultreia-io.github.io/form.model/articles/references.html)
+- [Catalogue mapping contract](https://ultreia-io.github.io/form.model/articles/mapping.html)
+- [Package resources](https://ultreia-io.github.io/form.model/articles/resources.html)
+
 - [Model authoring and schema
   dialect](https://ultreia-io.github.io/form.model/articles/model-authoring.html)
 - [Downstream package
@@ -84,8 +93,3 @@ The guide includes downloads of the YAML definition, populated form and empty fo
 - [API
   reference](https://ultreia-io.github.io/form.model/reference/index.html)
 - [Contributing](https://ultreia-io.github.io/form.model/CONTRIBUTING.html) and [maintenance](https://ultreia-io.github.io/form.model/DEVELOPMENT.html)
-
-## License
-
-LGPL-2.1. See
-[LICENSE](https://github.com/ultreia-io/form.model/blob/develop/LICENSE).
