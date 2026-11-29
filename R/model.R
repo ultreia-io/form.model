@@ -1,0 +1,386 @@
+# Load and select form models ------------------------------------------------
+
+#' Locate an installed resource
+#' @param path File path relative to the package directory.
+#' @param package Installed package name.
+#' @return Absolute file path. Missing files and paths escaping the package
+#'   raise `model_form_error`.
+#' @examples
+#' # Locate the installed survey definition.
+#' form_resource("examples/survey/form.yaml", "form.model")
+#' @export
+form_resource <- function(path, package) {
+  text_arg(path, "path")
+  text_arg(package, "package")
+  if (grepl("^[/\\\\~]|^[A-Za-z]:|(^|[/\\\\])\\.\\.([/\\\\]|$)", path)) {
+    abort_model(package, path, "expected a relative path without parent traversal")
+  }
+  root <- system.file(package = package)
+  if (!nzchar(root)) abort_model(package, path, "package is not installed")
+  root <- normalizePath(root, winslash = "/", mustWork = TRUE)
+  file <- file.path(root, path)
+  if (!file.exists(file) || dir.exists(file)) abort_model(package, path, "resource file does not exist")
+  file <- normalizePath(file, winslash = "/", mustWork = TRUE)
+  if (!startsWith(file, paste0(root, "/"))) abort_model(package, path, "resource escapes package directory")
+  file
+}
+
+#' Read and check a YAML form model
+#' @param path File path, or package-relative path when `package` is supplied.
+#' @param package Optional installed package name.
+#' @return A checked `form_model` list. Invalid YAML or definitions raise
+#'   `model_form_error` with source context and available diagnostics.
+#' @details Uses YAML 1.1 types: quote versions and codes; use `true`/`false`
+#'   for booleans. Tags, anchors, aliases, merges, directives and document markers
+#'   are unsupported. The source path is not stored in the model.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the model identity and declared reference catalogues.
+#' form_metadata(model_definition)
+#' @export
+read_form_model <- function(path, package = NULL) {
+  if (!is.null(package)) path <- form_resource(path, package)
+  definition <- read_yaml_data(path)
+  as_form_model(definition, normalizePath(path, winslash = "/", mustWork = TRUE))
+}
+
+#' Load a model by filename prefix
+#' @param name Prefix of `<name>-form.yaml`, starting with a letter and containing
+#'   only letters, digits, underscores, dots or hyphens.
+#' @param directory Directory containing the file.
+#' @return A checked `form_model`; see [`read_form_model()`][form.model::read_form_model] for errors.
+#' @examples
+#' # Choose a temporary directory for the named model example.
+#' model_directory <- tempfile("named-model-")
+#' # Create the temporary model directory.
+#' dir.create(model_directory)
+#' # Copy the survey definition using the named-loader convention.
+#' file.copy(form_resource("examples/survey/form.yaml", "form.model"),
+#'   file.path(model_directory, "survey-form.yaml"))
+#' # Load the definition using its filename prefix.
+#' load_form_model("survey", model_directory)
+#' # Remove the temporary model directory.
+#' unlink(model_directory, recursive = TRUE)
+#' @export
+load_form_model <- function(name, directory) {
+  text_arg(name, "name")
+  text_arg(directory, "directory")
+  if (!grepl("^[A-Za-z][A-Za-z0-9_.-]*$", name)) {
+    abort_model("<argument>", "name", "expected a model name without a path or file suffix")
+  }
+  read_form_model(file.path(directory, paste0(name, "-form.yaml")))
+}
+
+#' Select an exact model version
+#' @param paths Nonempty character vector of YAML file paths.
+#' @param id Exact form identifier.
+#' @param version Exact form version.
+#' @param package Optional installed package containing the relative paths.
+#' @return The matching `form_model`. All files are checked; invalid files or
+#'   anything other than one match raise `model_form_error`.
+#' @examples
+#' # Select the survey definition with the exact requested version.
+#' select_form_model("examples/survey/form.yaml", "survey", "2026.2",
+#'                   package = "form.model")
+#' @export
+select_form_model <- function(paths, id, version, package = NULL) {
+  if (!is.character(paths) || !length(paths) || anyNA(paths) || any(!nzchar(paths))) {
+    abort_model("<selection>", "paths", "expected explicit resource paths")
+  }
+  text_arg(id, "id")
+  text_arg(version, "version")
+  models <- lapply(paths, read_form_model, package = package)
+  matches <- vapply(models, function(m) {
+    d <- form_definition(m)
+    identical(d$form$id, id) && identical(d$form$version, version)
+  }, logical(1))
+  if (sum(matches) != 1L) {
+    abort_model(paste(paths, collapse = ", "), "$",
+                paste0("exact selection matched ", sum(matches), " resources for ",
+                       id, " / ", version))
+  }
+  models[[which(matches)]]
+}
+
+# Check and construct form models --------------------------------------------
+
+#' Read the model-definition schema
+#' @param version Schema version; currently `"1.0.0"`.
+#' @return The schema as a nested list. Unsupported versions raise `model_form_error`.
+#' @details Uses the package's `form.model/schema/1` dialect, not JSON Schema.
+#' @examples
+#' # Inspect the supported schema contract version.
+#' form_schema()$contract_version
+#' @export
+form_schema <- function(version = "1.0.0") {
+  text_arg(version, "version")
+  if (!identical(version, "1.0.0")) abort_model("<schema>", "version", "unsupported schema version")
+  read_yaml_data(form_resource("schema/model-1.0.0.yaml", "form.model"))
+}
+
+#' Check a form definition
+#' @param definition Named list following [`form_schema()`][form.model::form_schema]; sequences are unnamed lists.
+#' @param resource Source label for diagnostics.
+#' @return A `form_model_check` with `valid` and a `diagnostics` data frame
+#'   containing `resource`, `path` and `message` columns.
+#' @details Checks schema structure, then model consistency if structure passes.
+#'   Invalid definitions return diagnostics; invalid arguments raise `model_form_error`.
+#'   Submitted data is not checked.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Check the structure and consistency of the definition.
+#' check_form_model(form_definition(model_definition))
+#' @export
+check_form_model <- function(definition, resource = "<list>") {
+  text_arg(resource, "resource")
+  diagnostics <- data.frame(resource = character(), path = character(), message = character(), stringsAsFactors = FALSE)
+  # Append one finding with the source label captured by this check.
+  add <- function(path, message) {
+    diagnostics[nrow(diagnostics) + 1L, ] <<- list(resource, path, message)
+  }
+  schema <- form_schema()
+  schema_check(definition, schema$definitions[[schema$root]], schema$definitions, "$", add)
+  if (!nrow(diagnostics)) semantic_check(definition, add)
+  structure(list(valid = nrow(diagnostics) == 0L, diagnostics = diagnostics), class = "form_model_check")
+}
+
+#' Construct a checked model
+#' @inheritParams check_form_model
+#' @return The definition as a `form_model` list, without the source label.
+#'   Invalid definitions raise `model_form_error` with diagnostics.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Construct a checked model from the definition.
+#' as_form_model(form_definition(model_definition))
+#' @export
+as_form_model <- function(definition, resource = "<list>") {
+  result <- check_form_model(definition, resource)
+  if (!result$valid) {
+    first <- result$diagnostics[1L, ]
+    abort_model(resource, first$path, first$message, result$diagnostics)
+  }
+  structure(definition, class = "form_model")
+}
+
+#' Check a scalar against a form field type
+#'
+#' Share field-type checks between model definitions and validation consumers.
+#' Requiredness and other field constraints are handled by the caller.
+#' @param x Scalar value to check, without coercion.
+#' @param type One of `string`, `email`, `integer`, `number`, `boolean`,
+#'   `latitude`, `longitude`, `date`, or `datetime`.
+#' @return One logical value; `FALSE` for missing or incompatible values,
+#'   unsupported types, or classed values such as factors, `Date`, and `POSIXct`.
+#' @details Dates require `YYYY-MM-DD`; datetimes require `YYYY-MM-DDTHH:MM:SSZ`.
+#'   Both must parse and format back to the identical string, using UTC for
+#'   datetimes. Emails require nonempty local and domain parts, a domain dot,
+#'   and no whitespace or additional at signs. Mailbox existence is not checked.
+#'   Numeric values must be finite; integers must have no fractional part.
+#'   Coordinates are decimal degrees: latitude is in `[-90, 90]` and longitude
+#'   in `[-180, 180]`, including both endpoints. Numeric text is not coerced.
+#' @examples
+#' # Check whether the value matches the email type.
+#' form_value_matches_type("contact@example.org", "email")
+#' # Check whether the value matches the datetime type.
+#' form_value_matches_type("2026-10-18T12:00:00Z", "datetime")
+#' @export
+form_value_matches_type <- function(x, type) {
+  if (!scalar_type(type, "string") ||
+      !type %in% c("string", "email", "integer", "number", "latitude", "longitude", "boolean", "date", "datetime")) return(FALSE)
+  if (type == "latitude") return(scalar_type(x, "number") && x >= -90 && x <= 90)
+  if (type == "longitude") return(scalar_type(x, "number") && x >= -180 && x <= 180)
+  if (type == "email") return(scalar_type(x, "string") && grepl("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", x, perl = TRUE))
+  if (type %in% c("date", "datetime")) {
+    if (!scalar_type(x, "string")) return(FALSE)
+    pattern <- if (type == "date") "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" else
+      "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    if (!grepl(pattern, x)) return(FALSE)
+    parsed <- if (type == "date") as.Date(x, format = "%Y-%m-%d") else
+      as.POSIXct(strptime(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+    if (is.na(parsed)) return(FALSE)
+    fmt <- if (type == "date") "%Y-%m-%d" else "%Y-%m-%dT%H:%M:%SZ"
+    return(identical(format(parsed, fmt, tz = "UTC"), x))
+  }
+  scalar_type(x, type)
+}
+
+# Inspect form models --------------------------------------------------------
+
+#' Get the complete definition
+#' @param model A checked `form_model` from [`read_form_model()`][form.model::read_form_model] or [`as_form_model()`][form.model::as_form_model].
+#' @return An ordinary model definition with `form`, `sheets`, and
+#'   `references` containing named catalogues and their declared tables.
+#' @details Accessors preserve declaration order and do not revalidate models.
+#'   Treat checked models as read-only. Invalid model arguments raise `model_form_error`.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the declared form identity.
+#' form_definition(model_definition)$form
+#' @export
+form_definition <- function(model) {
+  model_arg(model)
+  definition <- unclass(model)
+  attributes(definition) <- list(names = names(definition))
+  definition
+}
+
+#' Get form identity and versions
+#' @inheritParams form_definition
+#' @return A list with `form` and `schema_version`.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the model identity and declared reference catalogues.
+#' form_metadata(model_definition)
+#' @export
+form_metadata <- function(model) {
+  d <- form_definition(model)
+  d[c("form", "schema_version")]
+}
+
+#' Get sheet definitions
+#' @inheritParams form_definition
+#' @return Sheets in declaration order, named by worksheet, each with `fields` and `layout`.
+#' @details Table layouts include `column_count` derived from the ordered fields.
+#'   An optional `primary_key` preserves the declared sequence of local field names.
+#'   Key components must be filled and their combination must identify one row;
+#'   this package checks the declaration, not submitted values.
+#'   `unique_key` preserves an ordered key whose complete values must be unique.
+#'   `at_least_one` preserves selected fields and optional severity (default error);
+#'   populated rows must supply at least one selected value.
+#'   Use [`form_definition()`][form.model::form_definition] for the original declarations.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # List the worksheet names in workbook order.
+#' names(form_sheets(model_definition))
+#' @export
+form_sheets <- function(model) {
+  sheets <- form_definition(model)$sheets
+  for (name in names(sheets)) {
+    if (sheets[[name]]$layout$kind == "table") {
+      sheets[[name]]$layout$column_count <- length(sheets[[name]]$fields)
+    }
+  }
+  sheets
+}
+
+#' Get a sheet layout
+#' @inheritParams form_definition
+#' @param id Exact worksheet name.
+#' @return The effective layout (`cells` or `table`), with table `column_count`
+#'   derived from the fields. Unknown sheets raise `model_form_error`.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the observation table layout.
+#' form_layout(model_definition, "Observations")
+#' @export
+form_layout <- function(model, id) {
+  text_arg(id, "id")
+  sheets <- form_sheets(model)
+  if (!id %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", id))
+  sheets[[id]]$layout
+}
+
+#' Get fields in declaration order
+#' @inheritParams form_definition
+#' @param sheet Exact worksheet name, or `NULL` for all sheets.
+#' @return Field definitions named `<sheet>.<field>`. Unknown sheets raise `model_form_error`.
+#' @details Adds field IDs, names, sheet names and numeric coordinates.
+#'   Omitted `mandatory` becomes `FALSE`; reference severity defaults to `"error"`.
+#'   Use [`form_definition()`][form.model::form_definition] for the original declarations.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the observation fields in workbook column order.
+#' form_fields(model_definition, sheet = "Observations")
+#' @export
+form_fields <- function(model, sheet = NULL) {
+  sheets <- form_sheets(model)
+  if (!is.null(sheet)) {
+    text_arg(sheet, "sheet")
+    if (!sheet %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", sheet))
+    sheets <- sheets[sheet]
+  }
+  result <- list()
+  for (sheet_name in names(sheets)) {
+    definition <- sheets[[sheet_name]]
+    for (i in seq_along(definition$fields)) {
+      local_name <- names(definition$fields)[[i]]
+      field <- definition$fields[[i]]
+      field$id <- paste(sheet_name, local_name, sep = ".")
+      field$name <- local_name
+      field$sheet <- sheet_name
+      field$mandatory <- isTRUE(field$mandatory)
+      if (definition$layout$kind == "table") field$column <- i else {
+        cell <- cell_coordinates(field$location)
+        field$row <- cell$row
+        field$column <- cell$column
+      }
+      if (!is.null(field$reference) && is.null(field$reference$severity))
+        field$reference$severity <- "error"
+      result[[field$id]] <- field
+    }
+  }
+  result
+}
+
+#' Get one field
+#' @inheritParams form_definition
+#' @param id Exact `<sheet>.<field>` identifier.
+#' @return One definition as returned by [`form_fields()`][form.model::form_fields]. Unknown IDs raise `model_form_error`.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the allowed values for the observation unit.
+#' form_field(model_definition, "Observations.unit")$enum
+#' @export
+form_field <- function(model, id) {
+  text_arg(id, "id")
+  fields <- form_fields(model)
+  if (!id %in% names(fields)) abort_model("<model>", "fields", paste0("unknown field: ", id))
+  fields[[id]]
+}
+
+#' Get declared reference catalogues and tables
+#' @inheritParams form_definition
+#' @return A named list of catalogue names and their declared table identifiers.
+#'   Reference data is not loaded.
+#' @examples
+#' # Load the bundled survey model.
+#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' # Inspect the catalogue and table requirements.
+#' form_references(model_definition)
+#' @export
+form_references <- function(model) form_definition(model)$references
+
+# Print methods --------------------------------------------------------------
+
+#' Print a model summary
+#' @param x A checked `form_model`.
+#' @param ... Unused.
+#' @return `x`, invisibly; prints identity, versions, and field and sheet counts.
+#' @export
+print.form_model <- function(x, ...) {
+  d <- form_definition(x)
+  cat("<form_model> ", d$form$id, " @ ", d$form$version,
+      " (schema ", d$schema_version, ")\n", sep = "")
+  cat(length(form_fields(x)), "fields;", length(d$sheets), "sheets\n")
+  invisible(x)
+}
+
+#' Print definition check results
+#' @param x A `form_model_check` from [`check_form_model()`][form.model::check_form_model].
+#' @param ... Unused.
+#' @return `x`, invisibly; prints validity and any diagnostics.
+#' @export
+print.form_model_check <- function(x, ...) {
+  cat("<form_model_check> ", if (x$valid) "valid" else "invalid", "\n", sep = "")
+  if (nrow(x$diagnostics)) print(x$diagnostics, row.names = FALSE)
+  invisible(x)
+}
