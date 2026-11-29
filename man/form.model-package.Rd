@@ -4,10 +4,10 @@
 \name{form.model-package}
 \alias{form.model}
 \alias{form.model-package}
-\title{Neutral versioned form definitions}
+\title{Versioned form models and reference catalogues}
 \description{
-Load explicit YAML resources and check their definitions. This package never
-validates submitted workbooks, evaluates rules, or supplies reference data.
+Load and check YAML form models. Retrieve catalogue tables and prepare text
+lookups, including aliases. Map reference values between catalogues.
 }
 \seealso{
 Useful links:
