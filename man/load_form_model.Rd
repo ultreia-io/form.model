@@ -24,7 +24,7 @@ model_directory <- tempfile("named-model-")
 # Create the temporary model directory.
 dir.create(model_directory)
 # Copy the survey definition using the named-loader convention.
-file.copy(form_resource("examples/survey/form.yaml", "form.model"),
+file.copy(resolve_package_resource_path("examples/survey/form.yaml", "form.model"),
   file.path(model_directory, "survey-form.yaml"))
 # Load the definition using its filename prefix.
 load_form_model("survey", model_directory)

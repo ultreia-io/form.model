@@ -467,7 +467,7 @@ build_catalogue_cache_paths <- function(directory, ids, checksums) {
 #' @keywords internal
 file_matches_sha256 <- function(path, checksum) {
   file.exists(path) && !dir.exists(path) &&
-    identical(digest::digest(file = path, algo = "sha256"), checksum)
+    identical(compute_file_sha256(path), checksum)
 }
 
 #' Replace a cache file while retaining the previous file on failure

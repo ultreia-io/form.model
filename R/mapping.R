@@ -108,7 +108,7 @@ read_mapping_configuration <- function(path) {
   }
   class(configuration) <- "mapping_configuration"
   attr(configuration, "provenance") <- list(path = path,
-    sha256 = digest::digest(file = path, algo = "sha256"))
+    sha256 = compute_file_sha256(path))
   configuration
 }
 

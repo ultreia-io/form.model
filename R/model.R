@@ -7,9 +7,9 @@
 #'   raise `model_form_error`.
 #' @examples
 #' # Locate the installed survey definition.
-#' form_resource("examples/survey/form.yaml", "form.model")
+#' resolve_package_resource_path("examples/survey/form.yaml", "form.model")
 #' @export
-form_resource <- function(path, package) {
+resolve_package_resource_path <- function(path, package) {
   check_model_string_argument(path, "path")
   check_model_string_argument(package, "package")
   if (grepl("^[/\\\\~]|^[A-Za-z]:|(^|[/\\\\])\\.\\.([/\\\\]|$)", path)) {
@@ -25,6 +25,18 @@ form_resource <- function(path, package) {
   file
 }
 
+#' Compute the SHA-256 checksum of a file
+#' @param path Path to the file.
+#' @return A lowercase hexadecimal string representing the SHA-256 of the file bytes.
+#' @examples
+#' path <- resolve_package_resource_path("examples/survey/form.yaml", "form.model")
+#' compute_file_sha256(path)
+#' @export
+compute_file_sha256 <- function(path) {
+  require_nonempty_string(path, "path")
+  digest::digest(file = path, algo = "sha256")
+}
+
 #' Read and check a YAML form model
 #' @param path File path, or package-relative path when `package` is supplied.
 #' @param package Optional installed package name.
@@ -37,10 +49,10 @@ form_resource <- function(path, package) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the model identity and declared reference catalogues.
-#' form_metadata(model_definition)
+#' get_form_metadata(model_definition)
 #' @export
 read_form_model <- function(path, package = NULL) {
-  if (!is.null(package)) path <- form_resource(path, package)
+  if (!is.null(package)) path <- resolve_package_resource_path(path, package)
   definition <- read_yaml_data(path)
   as_form_model(definition, normalizePath(path, winslash = "/", mustWork = TRUE))
 }
@@ -56,7 +68,7 @@ read_form_model <- function(path, package = NULL) {
 #' # Create the temporary model directory.
 #' dir.create(model_directory)
 #' # Copy the survey definition using the named-loader convention.
-#' file.copy(form_resource("examples/survey/form.yaml", "form.model"),
+#' file.copy(resolve_package_resource_path("examples/survey/form.yaml", "form.model"),
 #'   file.path(model_directory, "survey-form.yaml"))
 #' # Load the definition using its filename prefix.
 #' load_form_model("survey", model_directory)
@@ -116,7 +128,7 @@ select_form_model <- function(paths, id, version, package = NULL) {
 read_form_schema <- function(version = "1.0.0") {
   check_model_string_argument(version, "version")
   if (!identical(version, "1.0.0")) abort_model("<schema>", "version", "unsupported schema version")
-  read_yaml_data(form_resource("schema/model-1.0.0.yaml", "form.model"))
+  read_yaml_data(resolve_package_resource_path("schema/model-1.0.0.yaml", "form.model"))
 }
 
 #' Check a form definition
@@ -235,9 +247,9 @@ form_definition <- function(model) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the model identity and declared reference catalogues.
-#' form_metadata(model_definition)
+#' get_form_metadata(model_definition)
 #' @export
-form_metadata <- function(model) {
+get_form_metadata <- function(model) {
   d <- form_definition(model)
   d[c("form", "schema_version")]
 }
@@ -257,9 +269,9 @@ form_metadata <- function(model) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # List the worksheet names in workbook order.
-#' names(form_sheets(model_definition))
+#' names(get_form_sheets(model_definition))
 #' @export
-form_sheets <- function(model) {
+get_form_sheets <- function(model) {
   sheets <- form_definition(model)$sheets
   for (name in names(sheets)) {
     if (sheets[[name]]$layout$kind == "table") {
@@ -278,11 +290,11 @@ form_sheets <- function(model) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the observation table layout.
-#' form_layout(model_definition, "Observations")
+#' get_form_sheet_layout(model_definition, "Observations")
 #' @export
-form_layout <- function(model, id) {
+get_form_sheet_layout <- function(model, id) {
   check_model_string_argument(id, "id")
-  sheets <- form_sheets(model)
+  sheets <- get_form_sheets(model)
   if (!id %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", id))
   sheets[[id]]$layout
 }
@@ -298,10 +310,10 @@ form_layout <- function(model, id) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the observation fields in workbook column order.
-#' form_fields(model_definition, sheet = "Observations")
+#' get_form_fields(model_definition, sheet = "Observations")
 #' @export
-form_fields <- function(model, sheet = NULL) {
-  sheets <- form_sheets(model)
+get_form_fields <- function(model, sheet = NULL) {
+  sheets <- get_form_sheets(model)
   if (!is.null(sheet)) {
     check_model_string_argument(sheet, "sheet")
     if (!sheet %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", sheet))
@@ -333,16 +345,16 @@ form_fields <- function(model, sheet = NULL) {
 #' Get one field
 #' @inheritParams form_definition
 #' @param id Exact `<sheet>.<field>` identifier.
-#' @return One definition as returned by [`form_fields()`][form.model::form_fields]. Unknown IDs raise `model_form_error`.
+#' @return One definition as returned by [`get_form_fields()`][form.model::get_form_fields]. Unknown IDs raise `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the allowed values for the observation unit.
-#' form_field(model_definition, "Observations.unit")$enum
+#' get_form_field(model_definition, "Observations.unit")$enum
 #' @export
-form_field <- function(model, id) {
+get_form_field <- function(model, id) {
   check_model_string_argument(id, "id")
-  fields <- form_fields(model)
+  fields <- get_form_fields(model)
   if (!id %in% names(fields)) abort_model("<model>", "fields", paste0("unknown field: ", id))
   fields[[id]]
 }
@@ -370,7 +382,7 @@ print.form_model <- function(x, ...) {
   d <- form_definition(x)
   cat("<form_model> ", d$form$id, " @ ", d$form$version,
       " (schema ", d$schema_version, ")\n", sep = "")
-  cat(length(form_fields(x)), "fields;", length(d$sheets), "sheets\n")
+  cat(length(get_form_fields(x)), "fields;", length(d$sheets), "sheets\n")
   invisible(x)
 }
 

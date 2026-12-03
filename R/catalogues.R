@@ -180,6 +180,90 @@ write_catalogues_snapshot_configuration <- function(configuration, directory) {
   invisible(c(configuration = configuration_path, sources = sources_path))
 }
 
+#' Write a local snapshot of one catalogue
+#' @param catalogue Verified tables returned by [load_catalogue_tables()].
+#' @param directory New directory for the local catalogue.
+#' @param alias_columns Optional named list of lookup columns by table ID.
+#'   With NULL, keep aliases for all columns of the selected tables.
+#' @return The saved catalogue, with local CSV paths, invisibly.
+#' @details Table bytes and source-relative CSV paths are preserved. The
+#'   manifest and alias checksums reflect the files saved in the snapshot.
+#' @seealso [write_catalogues_snapshot_configuration()]
+#' @export
+write_catalogue_snapshot <- function(catalogue, directory, alias_columns = NULL) {
+  require_nonempty_string(directory, "directory")
+  if (file.exists(directory)) stop("Output already exists: ", directory, call. = FALSE)
+  inventory <- catalogue$catalogue
+  validate_catalogue_manifest(inventory)
+  csv_paths <- tolower(inventory$csv_path)
+  if (anyDuplicated(csv_paths) || any(endsWith(csv_paths, "/")) ||
+      any(csv_paths %in% c("catalogue.csv", "catalogue.yaml")))
+    stop("Catalogue CSV paths must be distinct and separate from the metadata.", call. = FALSE)
+
+  if (!is.null(alias_columns)) {
+    require_unique_named_list(alias_columns, "alias_columns")
+    for (id in names(alias_columns)) {
+      if (!id %in% names(catalogue$data) || !is.character(alias_columns[[id]]) ||
+          !all(alias_columns[[id]] %in% names(catalogue$data[[id]])))
+        stop("Unknown snapshot table or alias column: ", id, call. = FALSE)
+    }
+  }
+
+  dir.create(dirname(directory), recursive = TRUE, mode = "0700", showWarnings = FALSE)
+  staging <- tempfile(".catalogue-", tmpdir = dirname(directory))
+  if (!dir.create(staging, mode = "0700"))
+    stop("Cannot stage catalogue: ", directory, call. = FALSE)
+  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
+  for (row in which(inventory$id != "_aliases_")) {
+    id <- inventory$id[[row]]
+    path <- file.path(staging, inventory$csv_path[[row]])
+    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+    if (!file.copy(catalogue$paths[[id]], path))
+      stop("Cannot copy catalogue table: ", id, call. = FALSE)
+    if (!file_matches_sha256(path, inventory$sha256[[row]]))
+      stop("Snapshot SHA-256 mismatch for catalogue table: ", id, call. = FALSE)
+  }
+
+  alias_row <- which(inventory$id == "_aliases_")
+  if (length(alias_row)) {
+    alias_source <- catalogue$paths[["_aliases_"]]
+    if (!file_matches_sha256(alias_source, inventory$sha256[[alias_row]]))
+      stop("Snapshot SHA-256 mismatch for catalogue aliases.", call. = FALSE)
+    aliases <- read_catalogue_csv(alias_source)
+    aliases <- aliases[aliases$table %in% names(catalogue$data), , drop = FALSE]
+    if (!is.null(alias_columns)) {
+      selected <- vapply(seq_len(nrow(aliases)), function(row) {
+        aliases$column[[row]] %in% alias_columns[[aliases$table[[row]]]]
+      }, logical(1))
+      aliases <- aliases[selected, , drop = FALSE]
+    }
+    grouped <- validate_catalogue_aliases(aliases, inventory, catalogue$data)
+    for (id in names(catalogue$data)) attr(catalogue$data[[id]], "reference_aliases") <- grouped[[id]]
+    if (nrow(aliases)) {
+      path <- file.path(staging, inventory$csv_path[[alias_row]])
+      dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+      utils::write.csv(aliases, path, row.names = FALSE, fileEncoding = "UTF-8")
+      inventory$sha256[[alias_row]] <- compute_file_sha256(path)
+    } else {
+      inventory <- inventory[-alias_row, , drop = FALSE]
+    }
+  }
+
+  inventory <- inventory[order(inventory$domain, inventory$id),
+    c("domain", "id", setdiff(names(inventory), c("domain", "id"))), drop = FALSE]
+  manifest <- file.path(staging, "catalogue.csv")
+  utils::write.csv(inventory, manifest, row.names = FALSE, fileEncoding = "UTF-8")
+  catalogue$publication$sha256 <- compute_file_sha256(manifest)
+  yaml::write_yaml(catalogue$publication, file.path(staging, "catalogue.yaml"))
+  if (file.exists(directory) || !file.rename(staging, directory))
+    stop("Cannot save catalogue: ", directory, call. = FALSE)
+  catalogue$catalogue <- inventory
+  catalogue$paths <- stats::setNames(
+    file.path(normalizePath(directory, winslash = "/", mustWork = TRUE), inventory$csv_path),
+    inventory$id)
+  invisible(catalogue)
+}
+
 #' Create a catalogue source
 #'
 #' @param url HTTP(S) base URL or local directory containing the selected

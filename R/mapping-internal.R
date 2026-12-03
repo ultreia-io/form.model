@@ -96,5 +96,5 @@ read_mapping_correspondences <- function(path) {
     stop("Correspondences require source_value,target_value with nonempty text values.", call. = FALSE)
   data <- unique(data)
   list(data = data, index = build_lookup_index(data, "source_value", ignore_case = FALSE),
-    provenance = list(path = path, sha256 = digest::digest(file = path, algo = "sha256")))
+    provenance = list(path = path, sha256 = compute_file_sha256(path)))
 }
