@@ -94,7 +94,8 @@ The site build publishes the packaged schemas and examples as downloads.
    2. Merging automatically starts the **Publish Release** workflow.
 
 **Publish Release** verifies that the merged files match the checked commit. It publishes the checked
-Linux archive and its checksum on GitHub, submits the same archive to CRAN, and deploys the documentation.
+Linux archive and its checksum on GitHub and deploys the documentation.
+Set the repository Actions variable `SUBMIT_TO_CRAN` to `true` to submit the same archive to CRAN.
 
 ## Manual CRAN submission
 
