@@ -10,7 +10,7 @@ resolve_mapping_lookups(mapping, configurations)
 \item{mapping}{A configuration from read_mapping_configuration().}
 
 \item{configurations}{Named list of reference configurations from
-read_reference_configuration(), keyed by the mapping's configuration names.}
+read_catalogues_configuration(), keyed by the mapping's configuration names.}
 }
 \value{
 The mapping with a \code{mapping_lookups} attribute containing the resolved

@@ -19,8 +19,8 @@ abort_model <- function(resource, path, message, diagnostics = NULL) {
 #' @param name Argument name for errors.
 #' @return Returns silently on success; raises `model_form_error` otherwise.
 #' @keywords internal
-text_arg <- function(x, name) {
-  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) {
+check_model_string_argument <- function(x, name) {
+  if (!is_nonempty_string(x)) {
     abort_model("<argument>", name, "expected one nonempty string")
   }
 }
@@ -30,7 +30,7 @@ text_arg <- function(x, name) {
 #' @return Returns silently for a `form_model` with required top-level properties;
 #'   otherwise raises `model_form_error`. Does not recheck the definition.
 #' @keywords internal
-model_arg <- function(model) {
+check_form_model_argument <- function(model) {
   required <- c("schema_version", "form", "sheets")
   if (!inherits(model, "form_model") || !is.list(model) ||
       !all(required %in% names(model)) ||
@@ -48,7 +48,7 @@ model_arg <- function(model) {
 #'   non-string keys and parser warnings raise `model_form_error`.
 #' @keywords internal
 read_yaml_data <- function(path) {
-  text_arg(path, "path")
+  check_model_string_argument(path, "path")
   if (!file.exists(path) || dir.exists(path)) abort_model(path, "$", "file does not exist or is not a regular file")
   tryCatch({
     text <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")

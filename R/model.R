@@ -10,8 +10,8 @@
 #' form_resource("examples/survey/form.yaml", "form.model")
 #' @export
 form_resource <- function(path, package) {
-  text_arg(path, "path")
-  text_arg(package, "package")
+  check_model_string_argument(path, "path")
+  check_model_string_argument(package, "package")
   if (grepl("^[/\\\\~]|^[A-Za-z]:|(^|[/\\\\])\\.\\.([/\\\\]|$)", path)) {
     abort_model(package, path, "expected a relative path without parent traversal")
   }
@@ -64,8 +64,8 @@ read_form_model <- function(path, package = NULL) {
 #' unlink(model_directory, recursive = TRUE)
 #' @export
 load_form_model <- function(name, directory) {
-  text_arg(name, "name")
-  text_arg(directory, "directory")
+  check_model_string_argument(name, "name")
+  check_model_string_argument(directory, "directory")
   if (!grepl("^[A-Za-z][A-Za-z0-9_.-]*$", name)) {
     abort_model("<argument>", "name", "expected a model name without a path or file suffix")
   }
@@ -88,8 +88,8 @@ select_form_model <- function(paths, id, version, package = NULL) {
   if (!is.character(paths) || !length(paths) || anyNA(paths) || any(!nzchar(paths))) {
     abort_model("<selection>", "paths", "expected explicit resource paths")
   }
-  text_arg(id, "id")
-  text_arg(version, "version")
+  check_model_string_argument(id, "id")
+  check_model_string_argument(version, "version")
   models <- lapply(paths, read_form_model, package = package)
   matches <- vapply(models, function(m) {
     d <- form_definition(m)
@@ -111,16 +111,16 @@ select_form_model <- function(paths, id, version, package = NULL) {
 #' @details Uses the package's `form.model/schema/1` dialect, not JSON Schema.
 #' @examples
 #' # Inspect the supported schema contract version.
-#' form_schema()$contract_version
+#' read_form_schema()$contract_version
 #' @export
-form_schema <- function(version = "1.0.0") {
-  text_arg(version, "version")
+read_form_schema <- function(version = "1.0.0") {
+  check_model_string_argument(version, "version")
   if (!identical(version, "1.0.0")) abort_model("<schema>", "version", "unsupported schema version")
   read_yaml_data(form_resource("schema/model-1.0.0.yaml", "form.model"))
 }
 
 #' Check a form definition
-#' @param definition Named list following [`form_schema()`][form.model::form_schema]; sequences are unnamed lists.
+#' @param definition Named list following [`read_form_schema()`][form.model::read_form_schema]; sequences are unnamed lists.
 #' @param resource Source label for diagnostics.
 #' @return A `form_model_check` with `valid` and a `diagnostics` data frame
 #'   containing `resource`, `path` and `message` columns.
@@ -134,13 +134,13 @@ form_schema <- function(version = "1.0.0") {
 #' check_form_model(form_definition(model_definition))
 #' @export
 check_form_model <- function(definition, resource = "<list>") {
-  text_arg(resource, "resource")
+  check_model_string_argument(resource, "resource")
   diagnostics <- data.frame(resource = character(), path = character(), message = character(), stringsAsFactors = FALSE)
   # Append one finding with the source label captured by this check.
   add <- function(path, message) {
     diagnostics[nrow(diagnostics) + 1L, ] <<- list(resource, path, message)
   }
-  schema <- form_schema()
+  schema <- read_form_schema()
   schema_check(definition, schema$definitions[[schema$root]], schema$definitions, "$", add)
   if (!nrow(diagnostics)) semantic_check(definition, add)
   structure(list(valid = nrow(diagnostics) == 0L, diagnostics = diagnostics), class = "form_model_check")
@@ -222,7 +222,7 @@ form_value_matches_type <- function(x, type) {
 #' form_definition(model_definition)$form
 #' @export
 form_definition <- function(model) {
-  model_arg(model)
+  check_form_model_argument(model)
   definition <- unclass(model)
   attributes(definition) <- list(names = names(definition))
   definition
@@ -281,7 +281,7 @@ form_sheets <- function(model) {
 #' form_layout(model_definition, "Observations")
 #' @export
 form_layout <- function(model, id) {
-  text_arg(id, "id")
+  check_model_string_argument(id, "id")
   sheets <- form_sheets(model)
   if (!id %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", id))
   sheets[[id]]$layout
@@ -303,7 +303,7 @@ form_layout <- function(model, id) {
 form_fields <- function(model, sheet = NULL) {
   sheets <- form_sheets(model)
   if (!is.null(sheet)) {
-    text_arg(sheet, "sheet")
+    check_model_string_argument(sheet, "sheet")
     if (!sheet %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", sheet))
     sheets <- sheets[sheet]
   }
@@ -341,7 +341,7 @@ form_fields <- function(model, sheet = NULL) {
 #' form_field(model_definition, "Observations.unit")$enum
 #' @export
 form_field <- function(model, id) {
-  text_arg(id, "id")
+  check_model_string_argument(id, "id")
   fields <- form_fields(model)
   if (!id %in% names(fields)) abort_model("<model>", "fields", paste0("unknown field: ", id))
   fields[[id]]
@@ -355,9 +355,9 @@ form_field <- function(model, id) {
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the catalogue and table requirements.
-#' form_references(model_definition)
+#' get_form_catalogue_table_ids(model_definition)
 #' @export
-form_references <- function(model) form_definition(model)$references
+get_form_catalogue_table_ids <- function(model) form_definition(model)$references
 
 # Print methods --------------------------------------------------------------
 
