@@ -1,0 +1,22 @@
+# Describe the tables and lookup columns for each named catalogue.
+# Set catalogue locations and credentials in catalogues-sources.yaml.
+schema_version: "1.0.0"
+catalogues:
+  code_lists:
+    # A label is optional. The catalogue name is used when the label is omitted.
+    label: Inspection code lists
+    tables:
+      sites:
+        # Keep letter case significant for identifiers.
+        code: {matching: exact, ignore_case: false}
+        # Enable name matching and keep letter case significant.
+        name: {matching: name, ignore_case: false}
+      regions:
+        # Compare codes exactly after folding letter case.
+        code: {matching: exact, ignore_case: true}
+  registries:
+    tables:
+      contacts:
+        email: {matching: exact, ignore_case: true}
+        # Enable the normalized-name fallback and ignore letter case.
+        full_name: {matching: name, ignore_case: true}

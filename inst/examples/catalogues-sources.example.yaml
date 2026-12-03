@@ -1,0 +1,16 @@
+# local: a directory path relative to this YAML file.
+# public: an HTTPS URL for a catalogue anyone can access.
+# private: an HTTPS URL with a username and a password read from an environment variable.
+#
+# Copy the entries you need into catalogues-sources.yaml and rename them
+# to match the catalogue names in catalogues-configuration.yaml.
+schema_version: "1.0.0"
+catalogues:
+  local:
+    url: catalogues/code_lists/
+  public:
+    url: https://catalogues.example.org/code_lists/
+  private:
+    url: https://catalogues.example.org/registries/
+    user: registry-reader
+    password: !env REGISTRY_PASSWORD

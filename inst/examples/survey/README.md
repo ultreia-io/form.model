@@ -69,35 +69,28 @@ Retrieve the populated form with `form_resource("examples/survey/form.xlsx", "fo
 
 The survey catalogue supplies the station, observer and contact values used in the form.
 A second catalogue identifies the same stations and observers by technical IDs.
-`mapping.yaml` translates those IDs into the codes used in the survey form.
+`mapping/mapping.yaml` translates those IDs into the codes used in the survey form.
 
 ## Reference files
 
 ```text
 survey/
-├── references.yaml
-├── references-source.yaml
-├── mapping.yaml
-├── correspondences/
-│   └── stations.csv
-├── catalogue/
-│   ├── code_lists/
-│   │   ├── catalogue.csv
-│   │   ├── catalogue.yaml
-│   │   ├── catalogue_aliases.csv
-│   │   ├── observers.csv
-│   │   └── stations.csv
-│   └── registries/
-│       ├── catalogue.csv
-│       ├── catalogue.yaml
-│       ├── catalogue_aliases.csv
-│       └── contacts.csv
-└── catalogue-source/
-    └── code_lists/
-        ├── catalogue.csv
-        ├── catalogue.yaml
-        ├── catalogue_aliases.csv
-        ├── observers.csv
+├── form.yaml
+├── form.xlsx
+├── form-empty.xlsx
+├── catalogues/
+│   ├── incoming/
+│   │   ├── catalogues-configuration.yaml
+│   │   ├── catalogues-sources.yaml
+│   │   └── code_lists/
+│   └── target/
+│       ├── catalogues-configuration.yaml
+│       ├── catalogues-sources.yaml
+│       ├── code_lists/
+│       └── registries/
+└── mapping/
+    ├── mapping.yaml
+    └── correspondences/
         └── stations.csv
 ```
 
@@ -120,23 +113,23 @@ The survey uses the following tables and lookup columns:
 
 ## Configuration and use
 
-`references.yaml` connects the named catalogues to their sources and defines their lookup settings.
+`catalogues-configuration.yaml` defines the tables and lookup settings. `catalogues-sources.yaml` gives the location of each catalogue.
 
 - `schema_version` selects the configuration schema.
-- Source paths are relative to the configuration file.
+- Relative source paths start from the sources file.
 - Cache paths are omitted, so caches use the R session's temporary directory.
 - Runnable examples remove their temporary caches afterwards.
 - Table and lookup names match the bindings declared in the form model.
 
-`read_reference_configuration()` checks this file before any reference data is retrieved.
+`read_catalogues_configuration()` checks both files before any reference data is retrieved.
 
 The reference catalogues guide demonstrates how to prepare and use the survey lookups.
 
 ## Mapping the second catalogue
 
-`references-source.yaml` declares source station IDs and observer IDs and names.
+`catalogues/incoming/` contains the station and observer identifiers received for mapping. `catalogues/target/` contains the codes used by the survey form.
 
-`mapping.yaml` selects its code lists as `source` and the existing configuration's code lists as `target`.
+`mapping/mapping.yaml` uses the incoming code lists as `source` and the survey code lists as `target`.
 
 The existing contact registry remains available to the survey model.
 
@@ -175,8 +168,8 @@ The alias file contains four columns:
 
 Aliases use the catalogue's authentication, checksum verification and cache.
 
-- `prepare_model_references()` builds each required lookup with its own aliases.
-- `reference_match_rows()` applies those aliases automatically.
+- `prepare_form_catalogue_lookups()` builds each required lookup with its own aliases.
+- `find_matching_row_indices()` applies those aliases automatically.
 - A lookup's `$aliases` exposes its mappings for inspection; the complete alias table is not returned.
 
 ## Updating or publishing the example

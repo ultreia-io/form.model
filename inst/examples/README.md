@@ -2,8 +2,13 @@
 
 `survey/` contains the form model, the populated and empty forms, and the catalogue and mapping files used in the guides.
 
-`survey/mapping.yaml` maps stations and observers from the second catalogue to the survey's existing code lists.
+`survey/mapping/mapping.yaml` maps stations and observers from the second catalogue to the survey's existing code lists.
 
-`references.private.example.yaml` is a separate template for public code lists and a private HTTPS registry.
+Use the standalone YAML templates as starting points for your own files.
 
-Replace its source URLs and registry user, then set `REGISTRY_PASSWORD` or load with `prompt = TRUE` for secure password entry.
+| Template | Shows |
+|----------|-------|
+| `form.example.yaml` | Workbook layouts, field types, keys, constraints and references. |
+| `catalogues-configuration.example.yaml` | Catalogue tables and exact or name lookups with case settings. |
+| `catalogues-sources.example.yaml` | Local, public HTTPS and private HTTPS sources. |
+| `mapping.example.yaml` | CSV, source-property and direct lookups, with alternate mappings. |
