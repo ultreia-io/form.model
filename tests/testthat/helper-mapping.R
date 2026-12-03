@@ -2,11 +2,13 @@
 mapping_test_fixture <- function(envir = parent.frame()) {
   directory <- withr::local_tempdir(.local_envir = envir)
   example <- system.file("examples", "survey", package = "form.model")
-  file.copy(file.path(example, c("mapping.yaml", "correspondences")), directory, recursive = TRUE)
+  file.copy(file.path(example, "mapping", c("mapping.yaml", "correspondences")), directory, recursive = TRUE)
   path <- file.path(directory, "mapping.yaml")
   configurations <- stats::setNames(lapply(c("source", "target"), function(name) {
-    file <- if (name == "source") "references-source.yaml" else "references.yaml"
-    configuration <- read_reference_configuration(file.path(example, file))
+    catalogue_directory <- file.path(example, "catalogues", if (name == "source") "incoming" else "target")
+    configuration <- read_catalogues_configuration(
+      file.path(catalogue_directory, "catalogues-configuration.yaml"),
+      sources_path = file.path(catalogue_directory, "catalogues-sources.yaml"))
     for (catalogue in names(configuration$catalogues))
       configuration$catalogues[[catalogue]]$source$cache <- file.path(directory, "cache", name, catalogue)
     configuration
@@ -23,8 +25,8 @@ mapping_test_read <- function(fixture, definition = fixture$definition) {
 
 # Change retrieved rows to exercise mapping diagnostics independently of retrieval checks.
 mapping_test_transform_tables <- function(transform, envir = parent.frame()) {
-  retrieve <- get_reference_tables
-  testthat::local_mocked_bindings(get_reference_tables = function(...) {
+  retrieve <- load_catalogue_tables
+  testthat::local_mocked_bindings(load_catalogue_tables = function(...) {
     transform(retrieve(...))
   }, .package = "form.model", .env = envir)
 }

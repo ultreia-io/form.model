@@ -6,7 +6,7 @@ test_that("installed resources and ordered accessors work independently of cwd",
   expect_identical(names(form_fields(m, "Metadata")),
                    c("Metadata.submission", "Metadata.date", "Metadata.contact_email", "Metadata.comment"))
   expect_identical(names(form_sheets(m)), c("Metadata", "Observations", "Samples", "Measurements", "Equipment", "Notes"))
-  expect_identical(unlist(form_references(m)$code_lists, use.names = FALSE), c("observers", "stations"))
+  expect_identical(unlist(get_form_catalogue_table_ids(m)$code_lists, use.names = FALSE), c("observers", "stations"))
   expect_identical(form_layout(m, "Observations")$start_row, 6L)
   expect_identical(form_field(m, "Observations.unit")$enum, list("cm", "m"))
   expect_identical(form_field(m, "Observations.station")$reference$severity, "error")
@@ -41,10 +41,10 @@ test_that("compact declarations expose effective field values", {
   revised <- as_form_model(d)
   expect_identical(form_metadata(revised)$form$version, "2026.3")
   expect_identical(form_metadata(m)$form$version, "2026.2")
-  schema <- form_schema()
+  schema <- read_form_schema()
   schema$contract_version <- "changed"
-  expect_identical(form_schema()$contract_version, "1.0.0")
-  expect_error(form_schema("2"), "unsupported schema")
+  expect_identical(read_form_schema()$contract_version, "1.0.0")
+  expect_error(read_form_schema("2"), "unsupported schema")
 })
 
 test_that("selection requires exact form identity and rejects ambiguity", {

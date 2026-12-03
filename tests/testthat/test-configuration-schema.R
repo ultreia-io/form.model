@@ -1,168 +1,170 @@
-configuration_yaml <- function(configuration, envir = parent.frame()) {
-  path <- tempfile(fileext = ".yaml")
-  yaml::write_yaml(configuration, path)
-  withr::defer(unlink(path), envir = envir)
-  path
-}
-
-example_configuration <- function() {
-  yaml::read_yaml(system.file("examples", "survey", "references.yaml", package = "form.model"))
-}
-
-test_that("one configuration validates both sources and lookups", {
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$source$url <- "https://example.org/"
-  configuration$catalogues$registries$source$url <- "https://example.org/"
-  path <- configuration_yaml(configuration)
-  prepared <- read_reference_configuration(path)
-  expect_s3_class(prepared, "reference_configuration")
-  expect_s3_class(prepared$catalogues$code_lists$source, "reference_source")
-  expect_identical(prepared$catalogues$registries$tables$contacts$name$matching, "name")
-  configuration$catalogues$code_lists$tables$stations$code$ignore_case <- "true"
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "expected boolean")
-  configuration$catalogues$code_lists$tables$stations$code$ignore_case <- TRUE
-  configuration$catalogues$code_lists$tables$stations$code$matching <- "approximate"
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "unsupported value")
-  configuration$catalogues$code_lists$tables$stations$code$matching <- "exact"
-  configuration$catalogues$code_lists$source$timeout <- 0
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "must be > 0")
-  configuration$catalogues$code_lists$source$timeout <- 60
-  configuration$catalogues$code_lists$source$max_connections <- 1.5
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "expected integer")
-  configuration$catalogues$code_lists$source <- NULL
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "missing required property source")
-})
-
-test_that("the schema checks the declared version", {
-  configuration <- example_configuration()
-  configuration$schema_version <- NULL
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "missing required property schema_version")
-  configuration$schema_version <- "2.0.0"
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "schema_version: unsupported value", fixed = TRUE)
-  for (version in list(1, list("1.0.0"), NA_character_)) {
-    configuration$schema_version <- version
-    expect_error(read_reference_configuration(configuration_yaml(configuration)), "schema_version: expected string", fixed = TRUE)
+test_that("both schemas enforce their declared version", {
+  for (schema in list(read_catalogues_configuration_schema, read_catalogues_sources_schema)) {
+    expect_identical(schema()$contract_version, "1.0.0")
+    expect_identical(schema("1.0.0"), schema())
+    expect_error(schema("2.0.0"), "Unsupported schema version", fixed = TRUE)
+    expect_error(schema(1), "one nonempty string", fixed = TRUE)
+  }
+  for (name in c("catalogues-configuration.yaml", "catalogues-sources.yaml")) {
+    settings <- yaml::read_yaml(file.path(survey_catalogue_directory(), name))
+    read_settings <- if (name == "catalogues-configuration.yaml") {
+      read_catalogues_configuration
+    } else {
+      function(path) read_survey_catalogues(path)
+    }
+    settings$schema_version <- NULL
+    expect_error(read_settings(configuration_yaml(settings)), "missing required property schema_version")
+    settings$schema_version <- "2.0.0"
+    expect_error(read_settings(configuration_yaml(settings)), "schema_version: unsupported value", fixed = TRUE)
+    for (version in list(1, list("1.0.0"), NA_character_)) {
+      settings$schema_version <- version
+      expect_error(read_settings(configuration_yaml(settings)), "schema_version: expected string", fixed = TRUE)
+    }
   }
 })
 
-test_that("configuration mappings reject empty collections and unknown settings", {
-  configuration <- example_configuration()
-  configuration$catalogues <- unname(configuration$catalogues)
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "unique nonempty names")
-  configuration$catalogues <- list()
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "requires at least 1 items")
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$tables <- list()
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "requires at least 1 items")
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$tables$stations <- list()
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "requires at least 1 items")
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$source$max_connection <- 1
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "unsupported property max_connection")
+test_that("lookup settings validate their collections and field types", {
+  configuration <- yaml::read_yaml(file.path(survey_catalogue_directory(), "catalogues-configuration.yaml"))
+  invalid <- configuration
+  invalid$catalogues <- unname(invalid$catalogues)
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "unique nonempty names")
+  invalid$catalogues <- list()
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "requires at least 1 items")
+  invalid <- configuration
+  invalid$catalogues$code_lists$tables <- list()
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "requires at least 1 items")
+  invalid <- configuration
+  invalid$catalogues$code_lists$tables$stations <- list()
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "requires at least 1 items")
+  invalid <- configuration
+  invalid$catalogues$code_lists$tables$stations$code$ignore_case <- "true"
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "expected boolean")
+  invalid$catalogues$code_lists$tables$stations$code$ignore_case <- TRUE
+  invalid$catalogues$code_lists$tables$stations$code$matching <- "approximate"
+  expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "unsupported value")
 })
 
-test_that("source settings enforce nonempty text and positive connection limits", {
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$source$url <- ""
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "source.url: must not be empty", fixed = TRUE)
-  configuration$catalogues$code_lists$source$url <- "https://example.org/"
-  configuration$catalogues$registries$source$url <- "https://example.org/"
-  configuration$catalogues$code_lists$source$max_connections <- 0
-  expect_error(read_reference_configuration(configuration_yaml(configuration)), "max_connections: must be >= 1", fixed = TRUE)
-  configuration$catalogues$code_lists$source$max_connections <- 1
-  source <- read_reference_configuration(configuration_yaml(configuration))$catalogues$code_lists$source
-  expect_identical(source$max_connections, 1L)
+test_that("source settings require a URL and positive connection limits", {
+  sources <- list(schema_version = "1.0.0", catalogues = list(code_lists = list(url = "")))
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "url: must not be empty", fixed = TRUE)
+  sources$catalogues$code_lists$timeout <- 0
+  sources$catalogues$code_lists$url <- "https://example.org/"
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "must be > 0")
+  sources$catalogues$code_lists$timeout <- 60
+  sources$catalogues$code_lists$max_connections <- 1.5
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "expected integer")
+  sources$catalogues$code_lists$max_connections <- 0
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "max_connections: must be >= 1", fixed = TRUE)
+  sources$catalogues$code_lists$max_connections <- 1
+  expect_identical(read_survey_catalogues(configuration_yaml(sources))$catalogues$code_lists$source$max_connections, 1L)
+  sources$catalogues$code_lists$max_connection <- 1
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "unsupported property max_connection")
+  sources$catalogues$code_lists <- list(timeout = 1)
+  expect_error(read_survey_catalogues(configuration_yaml(sources)), "missing required property url")
 })
 
-test_that("the schema loader exposes the supported contract", {
-  expect_identical(reference_schema()$contract_version, "1.0.0")
-  expect_identical(reference_schema("1.0.0"), reference_schema())
-  expect_error(reference_schema("2.0.0"), "Unsupported schema version", fixed = TRUE)
-  expect_error(reference_schema(1), "one nonempty string", fixed = TRUE)
-})
-
-test_that("examples resolve relative sources and private credentials", {
-  directory <- system.file("examples", package = "form.model")
-  configuration <- read_reference_configuration(file.path(directory, "survey", "references.yaml"))
-  expect_named(configuration$catalogues, c("code_lists", "registries"))
-  expect_identical(configuration$catalogues$code_lists$source$url,
-    normalizePath(file.path(directory, "survey", "catalogue", "code_lists"), winslash = "/"))
-  withr::local_envvar(c(REGISTRY_PASSWORD = "example-test-password"))
-  private <- read_reference_configuration(file.path(directory, "references.private.example.yaml"))
-  expect_match(unname(private$catalogues$registries$source$headers), "^Basic ")
-  expect_false(any(grepl("example-test-password", capture.output(print(private)), fixed = TRUE)))
-})
-
-test_that("combined configuration prepares references from model bindings", {
-  configuration <- read_reference_configuration(system.file("examples", "survey", "references.yaml",
-    package = "form.model"))
+test_that("the two files prepare references from model bindings", {
+  configuration <- read_survey_catalogues()
   cache <- withr::local_tempdir()
   for (catalogue in names(configuration$catalogues)) configuration$catalogues[[catalogue]]$source$cache <- cache
   model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
   original <- model
-  prepared <- prepare_model_references(model, configuration)
+  prepared <- prepare_form_catalogue_lookups(model, configuration)
   expect_identical(model, original)
   expect_true("registries/contacts/email" %in% names(prepared$references))
   expect_true("001" %in% prepared$references[["code_lists/stations/code"]]$values)
 })
 
-test_that("the entire configuration is checked before resolving credentials", {
-  path <- tempfile(fileext = ".yaml")
-  withr::defer(unlink(path))
-  writeLines(c('schema_version: "1.0.0"', 'catalogues:', '  private:',
-    '    source:', '      url: https://example.org/', '      cache: cache',
-    '      user: reader', '      password: !env SCHEMA_MISSING_PASSWORD',
-    '    tables:', '      contacts:', '        email: {matching: wrong, ignore_case: true}'), path)
-  expect_error(read_reference_configuration(path), 'unsupported value')
-  writeLines(sub('matching: wrong', 'matching: exact', readLines(path), fixed = TRUE), path)
+test_that("both files are checked before resolving credentials", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  writeLines(c('schema_version: "1.0.0"', 'catalogues:', '  registries:',
+    '    url: https://example.org/', '    user: reader',
+    '    password: !env SCHEMA_MISSING_PASSWORD'), path)
+  configuration <- yaml::read_yaml(file.path(survey_catalogue_directory(), "catalogues-configuration.yaml"))
+  configuration$catalogues$registries$tables$contacts$email$matching <- "wrong"
+  expect_error(read_catalogues_configuration(configuration_yaml(configuration), path), "unsupported value")
   withr::local_envvar(c(SCHEMA_MISSING_PASSWORD = NA))
-  expect_error(read_reference_configuration(path), 'missing or empty')
-  writeLines(sub('SCHEMA_MISSING_PASSWORD', 'invalid-name', readLines(path), fixed = TRUE), path)
-  expect_error(read_reference_configuration(path), 'valid environment variable')
+  expect_error(read_survey_catalogues(path), "missing or empty")
+  writeLines(sub("SCHEMA_MISSING_PASSWORD", "invalid-name", readLines(path), fixed = TRUE), path)
+  expect_error(read_survey_catalogues(path), "valid environment variable")
 })
 
-test_that("each relative source path uses the directory of the file that declares it", {
+test_that("relative catalogue and cache paths resolve from the sources YAML", {
   directory <- withr::local_tempdir()
-  configuration_folder <- file.path(directory, "configuration")
-  override_folder <- file.path(directory, "overrides")
-  registry_directory <- file.path(configuration_folder, "registries")
-  code_list_directory <- file.path(override_folder, "code lists")
-  dir.create(registry_directory, recursive = TRUE)
-  dir.create(code_list_directory, recursive = TRUE)
-  configuration_path <- file.path(configuration_folder, "references.yaml")
-  overrides_path <- file.path(override_folder, "sources.yaml")
-  configuration <- example_configuration()
-  configuration$catalogues$code_lists$source <- list(url = "unused", cache = "code-list-cache")
-  configuration$catalogues$registries$source <- list(url = "registries", cache = "unused-cache")
-  yaml::write_yaml(configuration, configuration_path)
-  yaml::write_yaml(list(code_lists = list(url = "code lists"),
-    registries = list(cache = "registry-cache")), overrides_path)
-
-  result <- read_reference_configuration(configuration_path, sources_path = overrides_path)
-  code_lists <- result$catalogues$code_lists
-  registries <- result$catalogues$registries
-  expect_identical(code_lists$source$url, normalizePath(code_list_directory, winslash = "/"))
-  expect_identical(registries$source$url, normalizePath(registry_directory, winslash = "/"))
-  expect_identical(code_lists$source$cache,
-    file.path(normalizePath(configuration_folder, winslash = "/"), "code-list-cache"))
-  expect_identical(registries$source$cache,
-    file.path(normalizePath(override_folder, winslash = "/"), "registry-cache"))
+  dir.create(file.path(directory, "code lists"))
+  sources <- file.path(directory, "catalogues-sources.yaml")
+  yaml::write_yaml(list(schema_version = "1.0.0",
+    catalogues = list(code_lists = list(url = "code lists", cache = "code-list-cache"))), sources)
+  code_lists <- read_survey_catalogues(sources)$catalogues$code_lists
+  expect_identical(code_lists$source$url, normalizePath(file.path(directory, "code lists"), winslash = "/"))
+  expect_identical(code_lists$source$cache, file.path(normalizePath(directory, winslash = "/"), "code-list-cache"))
   expect_false(dir.exists(code_lists$source$cache))
-  expect_false(dir.exists(registries$source$cache))
-  expect_identical(code_lists$tables, configuration$catalogues$code_lists$tables)
 })
 
-test_that("source overrides reject unknown catalogues and changes outside source settings", {
-  configuration_path <- configuration_yaml(example_configuration())
-  unknown_catalogue <- configuration_yaml(list(other = list(timeout = 1)))
-  malformed_source <- configuration_yaml(list(code_lists = c("not", "a", "mapping")))
-  mismatched_property <- configuration_yaml(list(code_lists = list(tables = list(stations = "code"))))
+test_that("separate schemas keep lookups and sources in their respective files", {
+  directory <- survey_catalogue_directory()
+  configuration_path <- file.path(directory, "catalogues-configuration.yaml")
+  sources_path <- file.path(directory, "catalogues-sources.yaml")
+  definitions <- read_catalogues_configuration(configuration_path)
+  expect_null(definitions$catalogues$registries$source)
+  configuration <- read_catalogues_configuration(configuration_path, sources_path)
+  expect_identical(configuration$catalogues$registries$tables, definitions$catalogues$registries$tables)
+  expect_identical(configuration$catalogues$registries$source$url,
+    normalizePath(file.path(directory, "registries"), winslash = "/"))
 
-  expect_error(read_reference_configuration(configuration_path, sources_path = unknown_catalogue),
-    "Source overrides must be keyed by known catalogue names", fixed = TRUE)
-  expect_error(read_reference_configuration(configuration_path, sources_path = malformed_source),
-    "code_lists: expected source settings with unique names", fixed = TRUE)
-  expect_error(read_reference_configuration(configuration_path, sources_path = mismatched_property),
-    "unsupported property tables", fixed = TRUE)
+  configuration <- yaml::read_yaml(configuration_path)
+  configuration$catalogues$code_lists$source <- list(url = "https://example.org/")
+  expect_error(read_catalogues_configuration(configuration_yaml(configuration)),
+    "unsupported property source")
+  sources <- yaml::read_yaml(sources_path)
+  sources$catalogues$registries$tables <- definitions$catalogues$registries$tables
+  expect_error(read_catalogues_configuration(configuration_path, configuration_yaml(sources)),
+    "unsupported property tables")
+  sources$catalogues$registries$tables <- NULL
+  sources$catalogues$unknown <- list(url = "https://example.org/")
+  expect_error(read_catalogues_configuration(configuration_path, configuration_yaml(sources)),
+    "Unknown catalogue sources: unknown")
+})
+
+test_that("snapshot settings freeze lookups and use only portable local sources", {
+  survey <- survey_catalogue_directory()
+  configuration <- read_catalogues_configuration(file.path(survey, "catalogues-configuration.yaml"),
+    file.path(survey, "catalogues-sources.yaml"))
+  parent <- withr::local_tempdir()
+  directory <- file.path(parent, "original")
+  dir.create(file.path(directory, "code_lists"), recursive = TRUE)
+  dir.create(file.path(directory, "registries"))
+  paths <- write_catalogues_snapshot_configuration(configuration, directory)
+  expect_named(paths, c("configuration", "sources"))
+  expect_true(all(file.exists(paths)))
+  expect_identical(yaml::read_yaml(paths[["sources"]])$catalogues$registries, list(url = "registries"))
+  moved <- file.path(parent, "moved")
+  expect_true(file.rename(directory, moved))
+  restored <- read_catalogues_snapshot_configuration(moved)
+  expect_identical(restored$catalogues$registries$tables, configuration$catalogues$registries$tables)
+  expect_identical(restored$catalogues$registries$source$url,
+    normalizePath(file.path(moved, "registries"), winslash = "/"))
+
+  source_path <- file.path(moved, basename(paths[["sources"]]))
+  sources <- yaml::read_yaml(source_path)
+  sources$catalogues$registries$url <- "https://example.org/"
+  yaml::write_yaml(sources, source_path)
+  expect_error(read_catalogues_snapshot_configuration(moved), "must use a local folder")
+  sources$catalogues$registries <- list(url = "registries", cache = "external-cache")
+  yaml::write_yaml(sources, source_path)
+  expect_error(read_catalogues_snapshot_configuration(moved), "must use a local folder")
+  sources$catalogues$registries <- NULL
+  yaml::write_yaml(sources, source_path)
+  expect_error(read_catalogues_snapshot_configuration(moved), "must cover exactly")
+})
+
+test_that("the standalone source template illustrates all supported locations", {
+  path <- system.file("examples", "catalogues-sources.example.yaml", package = "form.model", mustWork = TRUE)
+  settings <- read_catalogue_yaml(path)
+  expect_no_error(check_catalogue_yaml(settings, read_catalogues_sources_schema()))
+  expect_named(settings$catalogues, c("local", "public", "private"))
+  expect_identical(settings$catalogues$local$url, "catalogues/code_lists/")
+  expect_match(settings$catalogues$public$url, "^https://")
+  expect_null(settings$catalogues$public$password)
+  expect_s3_class(settings$catalogues$private$password, "catalogue_environment_variable")
 })
