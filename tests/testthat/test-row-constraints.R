@@ -4,10 +4,10 @@ test_that("optional row constraints retain declarations without requiring fields
   d$sheets$Equipment$at_least_one <- list(fields = list("label", "serial"), severity = "warning")
   d$sheets$Equipment$fields$label$mandatory <- FALSE
   model <- as_form_model(d)
-  expect_identical(form_sheets(model)$Equipment$unique_key, list("label", "serial"))
-  expect_identical(form_sheets(model)$Equipment$at_least_one, d$sheets$Equipment$at_least_one)
-  expect_false(form_field(model, "Equipment.label")$mandatory)
-  expect_identical(form_sheets(model)$Equipment$primary_key, list("equipment_id"))
+  expect_identical(get_form_sheets(model)$Equipment$unique_key, list("label", "serial"))
+  expect_identical(get_form_sheets(model)$Equipment$at_least_one, d$sheets$Equipment$at_least_one)
+  expect_false(get_form_field(model, "Equipment.label")$mandatory)
+  expect_identical(get_form_sheets(model)$Equipment$primary_key, list("equipment_id"))
 })
 
 test_that("row constraints reject invalid field lists and fixed-cell layouts", {

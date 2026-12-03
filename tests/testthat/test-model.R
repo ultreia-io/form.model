@@ -3,26 +3,26 @@ test_that("installed resources and ordered accessors work independently of cwd",
   expect_s3_class(m, "form_model")
   expect_identical(m$form$id, "survey")
   expect_true(check_form_model(form_definition(m))$valid)
-  expect_identical(names(form_fields(m, "Metadata")),
+  expect_identical(names(get_form_fields(m, "Metadata")),
                    c("Metadata.submission", "Metadata.date", "Metadata.contact_email", "Metadata.comment"))
-  expect_identical(names(form_sheets(m)), c("Metadata", "Observations", "Samples", "Measurements", "Equipment", "Notes"))
+  expect_identical(names(get_form_sheets(m)), c("Metadata", "Observations", "Samples", "Measurements", "Equipment", "Notes"))
   expect_identical(unlist(get_form_catalogue_table_ids(m)$code_lists, use.names = FALSE), c("observers", "stations"))
-  expect_identical(form_layout(m, "Observations")$start_row, 6L)
-  expect_identical(form_field(m, "Observations.unit")$enum, list("cm", "m"))
-  expect_identical(form_field(m, "Observations.station")$reference$severity, "error")
-  expect_identical(form_sheets(m)$Samples$parent_key$sheet, "Observations")
-  expect_identical(form_sheets(m)$Measurements$parent_key$sheet, "Samples")
-  expect_identical(form_field(m, "Samples.minimum_length")$maximum_field, "maximum_length")
-  expect_identical(form_field(m, "Samples.sample_no")$sequence$start, 1L)
-  expect_true(form_field(m, "Equipment.serial")$unique)
-  expect_identical(form_metadata(m)$schema_version, "1.0.0")
-  expect_identical(form_metadata(m)$form$version, "2026.2")
+  expect_identical(get_form_sheet_layout(m, "Observations")$start_row, 6L)
+  expect_identical(get_form_field(m, "Observations.unit")$enum, list("cm", "m"))
+  expect_identical(get_form_field(m, "Observations.station")$reference$severity, "error")
+  expect_identical(get_form_sheets(m)$Samples$parent_key$sheet, "Observations")
+  expect_identical(get_form_sheets(m)$Measurements$parent_key$sheet, "Samples")
+  expect_identical(get_form_field(m, "Samples.minimum_length")$maximum_field, "maximum_length")
+  expect_identical(get_form_field(m, "Samples.sample_no")$sequence$start, 1L)
+  expect_true(get_form_field(m, "Equipment.serial")$unique)
+  expect_identical(get_form_metadata(m)$schema_version, "1.0.0")
+  expect_identical(get_form_metadata(m)$form$version, "2026.2")
   expect_output(print(m), "survey @ 2026.2")
   expect_output(print(check_form_model(form_definition(m))), "valid")
   expect_output(print(check_form_model(list())), "invalid")
-  expect_error(form_fields(m, "absent"), "unknown sheet")
-  expect_error(form_field(m, "absent"), "unknown field")
-  expect_error(form_layout(m, "absent"), "unknown sheet")
+  expect_error(get_form_fields(m, "absent"), "unknown sheet")
+  expect_error(get_form_field(m, "absent"), "unknown field")
+  expect_error(get_form_sheet_layout(m, "absent"), "unknown sheet")
   expect_error(form_definition(list()), class = "model_form_error")
 })
 
@@ -31,16 +31,16 @@ test_that("compact declarations expose effective field values", {
   expect_identical(names(m$sheets$Metadata$fields), c("submission", "date", "contact_email", "comment"))
   expect_false("mandatory" %in% names(m$sheets$Metadata$fields$comment))
   expect_identical(m$sheets$Observations$fields$station$reference, list(catalogue = "code_lists", table = "stations", lookup = "code"))
-  expect_false(form_field(m, "Metadata.comment")$mandatory)
-  expect_true(form_field(m, "Metadata.submission")$mandatory)
-  expect_identical(form_field(m, "Observations.count")$column, 2L)
-  expect_identical(form_field(m, "Observations.station")$reference$severity, "error")
+  expect_false(get_form_field(m, "Metadata.comment")$mandatory)
+  expect_true(get_form_field(m, "Metadata.submission")$mandatory)
+  expect_identical(get_form_field(m, "Observations.count")$column, 2L)
+  expect_identical(get_form_field(m, "Observations.station")$reference$severity, "error")
 
   d <- form_definition(m)
   d$form$version <- "2026.3"
   revised <- as_form_model(d)
-  expect_identical(form_metadata(revised)$form$version, "2026.3")
-  expect_identical(form_metadata(m)$form$version, "2026.2")
+  expect_identical(get_form_metadata(revised)$form$version, "2026.3")
+  expect_identical(get_form_metadata(m)$form$version, "2026.2")
   schema <- read_form_schema()
   schema$contract_version <- "changed"
   expect_identical(read_form_schema()$contract_version, "1.0.0")
@@ -60,11 +60,11 @@ test_that("selection requires exact form identity and rejects ambiguity", {
 })
 
 test_that("resources and argument errors are explicit", {
-  expect_error(form_resource("../DESCRIPTION", "form.model"), "parent traversal")
-  expect_error(form_resource("/tmp/missing", "form.model"), "relative path")
-  expect_error(form_resource("DESCRIPTION", "not.a.real.package.123"), "not installed")
-  expect_error(form_resource("missing", "form.model"), "does not exist")
-  expect_error(form_resource("examples", "form.model"), "file does not exist")
+  expect_error(resolve_package_resource_path("../DESCRIPTION", "form.model"), "parent traversal")
+  expect_error(resolve_package_resource_path("/tmp/missing", "form.model"), "relative path")
+  expect_error(resolve_package_resource_path("DESCRIPTION", "not.a.real.package.123"), "not installed")
+  expect_error(resolve_package_resource_path("missing", "form.model"), "does not exist")
+  expect_error(resolve_package_resource_path("examples", "form.model"), "file does not exist")
   expect_error(read_form_model(tempfile()), "does not exist")
   expect_error(read_form_model(tempdir()), "regular file")
   expect_error(read_form_model(NA_character_), "nonempty string")
@@ -84,7 +84,7 @@ test_that("resource symlinks cannot escape their package directory", {
   old <- .libPaths()
   on.exit(.libPaths(old), add = TRUE)
   .libPaths(c(root, old))
-  expect_error(form_resource("escape.yaml", "exampleforms"),
+  expect_error(resolve_package_resource_path("escape.yaml", "exampleforms"),
                "escapes package", class = "model_form_error")
 })
 
@@ -103,9 +103,9 @@ test_that("neutral reference bindings preserve declarations and resolve severity
   compact <- as_form_model(compact_definition)
   d <- form_definition(compact)
   d$sheets$Observations$fields$station$reference <- list(catalogue = "code_lists", table = "stations", lookup = "code", severity = "error")
-  expect_identical(form_fields(compact), form_fields(as_form_model(d)))
+  expect_identical(get_form_fields(compact), get_form_fields(as_form_model(d)))
   d$sheets$Observations$fields$station$reference$severity <- "warning"
-  expect_identical(form_field(as_form_model(d), "Observations.station")$reference,
+  expect_identical(get_form_field(as_form_model(d), "Observations.station")$reference,
                    list(catalogue = "code_lists", table = "stations", lookup = "code", severity = "warning"))
   expect_identical(form_definition(compact)$sheets$Observations$fields$station,
                    list(mandatory = TRUE, type = "string", reference = list(catalogue = "code_lists", table = "stations", lookup = "code")))
@@ -118,12 +118,12 @@ test_that("cell locations decode across column letter boundaries", {
     d$sheets$Metadata$layout$row_count <- 12L
     d$sheets$Metadata$layout$column_count <- 703L
     d$sheets$Metadata$fields$submission$location <- location
-    field <- form_field(as_form_model(d), "Metadata.submission")
+    field <- get_form_field(as_form_model(d), "Metadata.submission")
     expect_equal(field[c("row", "column")], list(row = 12, column = unname(columns[[location]])))
     expect_identical(field$location, location)
     expect_false(any(c("row", "column", "constraints") %in% names(d$sheets$Metadata$fields$submission)))
   }
-  expect_true(all(vapply(form_sheets(example_model()), function(sheet) {
+  expect_true(all(vapply(get_form_sheets(example_model()), function(sheet) {
     identical(setdiff(names(sheet), c("primary_key", "parent_key", "unique_key", "at_least_one")), c("layout", "fields"))
   }, logical(1))))
 })
@@ -131,5 +131,5 @@ test_that("cell locations decode across column letter boundaries", {
 test_that("required_field remains one name in declarations and accessors", {
   m <- example_model()
   expect_identical(form_definition(m)$sheets$Observations$fields$unit$required_field, "length")
-  expect_identical(form_field(m, "Observations.unit")$required_field, "length")
+  expect_identical(get_form_field(m, "Observations.unit")$required_field, "length")
 })

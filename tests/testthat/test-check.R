@@ -137,5 +137,5 @@ test_that("cell layouts may omit an exact row extent", {
   d$sheets$Metadata$layout$row_count <- NULL
   d$sheets$Metadata$fields$comment$location <- "C25"
   expect_true(check_form_model(d)$valid)
-  expect_equal(form_field(as_form_model(d), "Metadata.comment")$row, 25L)
+  expect_equal(get_form_field(as_form_model(d), "Metadata.comment")$row, 25L)
 })

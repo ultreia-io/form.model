@@ -5,7 +5,7 @@ test_that("a model name resolves exactly one conventional file", {
   file.copy(example_path(), file.path(directory, "survey-form.yaml"))
   model <- load_form_model("survey", directory)
   expect_identical(form_definition(model), form_definition(example_model()))
-  expect_false("resource" %in% names(form_metadata(model)))
+  expect_false("resource" %in% names(get_form_metadata(model)))
   expect_error(load_form_model("other", directory), "does not exist")
   expect_error(load_form_model("../survey", directory), "expected a model name")
   expect_error(load_form_model("/survey", directory), "expected a model name")
