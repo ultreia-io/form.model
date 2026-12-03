@@ -20,15 +20,19 @@ resources_version <- read.dcf(file.path(resources_directory, "DESCRIPTION"), fie
 resources_descriptions <- c(
   "model-1.0.0.yaml" = "Form model schema.",
   "form.yaml" = "Survey form model.",
+  "form.example.yaml" = "Template with workbook layouts, field types and constraints.",
   "form.xlsx" = "Populated survey form.",
   "form-empty.xlsx" = "Empty survey form.",
-  "references-1.0.0.yaml" = "Reference configuration schema.",
+  "catalogues-configuration-1.0.0.yaml" = "Catalogue tables and lookup settings schema.",
+  "catalogues-sources-1.0.0.yaml" = "Catalogue locations and authentication schema.",
   "mapping-1.0.0.yaml" = "Catalogue mapping schema.",
   "README.md" = "Directory layout and usage notes.",
-  "references.private.example.yaml" = "Public code lists and a private HTTPS registry template.",
-  "references.yaml" = "Target code lists and the survey contact registry.",
-  "references-source.yaml" = "Source code lists using technical identifiers.",
+  "catalogues-configuration.yaml" = "Table and lookup settings.",
+  "catalogues-configuration.example.yaml" = "Template with table and lookup settings.",
+  "catalogues-sources.yaml" = "Locations of the bundled catalogues.",
+  "catalogues-sources.example.yaml" = "Template with local, public HTTPS and private HTTPS sources.",
   "mapping.yaml" = "Station and observer correspondences between the catalogues.",
+  "mapping.example.yaml" = "Template with the three correspondence variants.",
   "catalogue.csv" = "Table IDs, paths, versions, source dates and checksums.",
   "catalogue.yaml" = "Catalogue publication metadata and checksum.",
   "catalogue_aliases.csv" = "Aliases attached to individual catalogue lookups.",
@@ -118,26 +122,16 @@ Unknown properties, duplicate keys and empty mapping keys are invalid.
 
 YAML expressions are never evaluated. Use the package readers to validate these contracts.
 
-## Reference configuration schema
+## Catalogue schemas
 
-`references-1.0.0.yaml` defines the `form.references/schema/1` dialect.
+| File | Declares |
+|------|----------|
+| `catalogues-configuration.yaml` | Each catalogue's optional label, table IDs and lookup columns. Each lookup sets `matching` and `ignore_case`. |
+| `catalogues-sources.yaml` | Each catalogue's required `url` and optional cache, connection limits and authentication. |
 
-Use `reference_schema()` to inspect it and `read_reference_configuration()` to read a configuration.
+Both files declare `schema_version: "1.0.0"`. Their catalogue names connect the lookup definitions to the source settings. Use `read_catalogues_configuration()` to read and validate the files before retrieving any catalogue data. Every catalogue source contains `catalogue.yaml`, `catalogue.csv` and the files listed in its inventory.
 
-Reading validates the structure and source settings without retrieving catalogue data.
-
-### Required structure
-
-- `schema_version` must be the string `"1.0.0"`.
-- `catalogues` contains at least one named catalogue.
-- Each catalogue requires `source` and `tables`; an optional `label` names it for consumers.
-- `source.url` identifies an existing local directory or an HTTP(S) catalogue URL.
-- `tables` contains at least one table ID, each with at least one named lookup column.
-- Every lookup declares `matching: exact` or `matching: name`, plus the boolean `ignore_case`.
-
-Table IDs and lookup names are exact declarations; lookup names identify actual columns.
-
-Each source directory contains `catalogue.yaml`, `catalogue.csv` and the CSV files listed in that catalogue.
+A snapshot uses the same schemas. It saves the lookup settings in `catalogues-configuration-snapshot.yaml` and the relative paths to the saved catalogues in `catalogues-sources-snapshot.yaml`.
 
 ### Optional source settings
 
@@ -149,30 +143,30 @@ Each source directory contains `catalogue.yaml`, `catalogue.csv` and the CSV fil
 | `user`            | Omitted                | User name for HTTPS Basic authentication.         |
 | `password`        | Omitted                | Password, usually supplied through `!env`.        |
 
-- Relative source and cache paths resolve from the configuration file's directory.
+- Relative source and cache paths resolve from the YAML file that declares them.
 - Omitting `cache` gives each source a temporary path for the current R session.
 - Supply `user` and `password` together for HTTPS Basic authentication.
 - `url`, `cache`, `user` and `password` accept `!env VARIABLE`; it names an environment variable.
 - With `prompt = TRUE`, the reader can securely request a missing environment password.
 - A catalogue's omitted `label` defaults to its identifier when lookups are resolved.
 
-See [private catalogue authentication](references.html#authenticate-a-private-registry-source) for the workflow.
+See [Use remote catalogue sources](remote-catalogues.html) for the workflow.
 
-### Survey reference configuration
+### Survey catalogue files
 
-This is the target configuration used by the survey examples.
-
-```{r resources-reference-yaml, echo=FALSE, results='asis'}
-# Display the bundled reference configuration without copying it into the documentation source.
-cat("```yaml\n", paste(readLines(file.path(resources_directory, "examples", "survey", "references.yaml")),
-  collapse = "\n"), "\n```\n", sep = "")
+```{r resources-catalogue-yaml, echo=FALSE, results='asis'}
+for (name in c("catalogues-configuration.yaml", "catalogues-sources.yaml")) {
+  path <- file.path(resources_directory, "examples", "survey", "catalogues", "target", name)
+  cat("**`", name, "`**\n\n```yaml\n", paste(readLines(path), collapse = "\n"),
+    "\n```\n\n", sep = "")
+}
 ```
 
 ## Mapping configuration schema
 
 `mapping-1.0.0.yaml` defines the `form.references/mapping-schema/1` dialect.
 
-Use `mapping_schema()` to inspect it and `read_mapping_configuration()` to read a mapping.
+Use `read_mapping_schema()` to inspect it and `read_mapping_configuration()` to read a mapping.
 
 The reader validates structure, resolves lookup defaults and checks duplicate alternative selections.
 
@@ -241,7 +235,7 @@ The station entry uses a CSV; the observer entries show source-property and unch
 
 ```{r resources-mapping-yaml, echo=FALSE, results='asis'}
 # Display the mapping used by the runnable catalogue mapping guide.
-cat("```yaml\n", paste(readLines(file.path(resources_directory, "examples", "survey", "mapping.yaml")),
+cat("```yaml\n", paste(readLines(file.path(resources_directory, "examples", "survey", "mapping", "mapping.yaml")),
   collapse = "\n"), "\n```\n", sep = "")
 ```
 
@@ -257,7 +251,7 @@ The survey correspondence file deliberately includes repeated, conflicting and u
 
 ```{r resources-correspondence-csv, echo=FALSE, results='asis'}
 # Display the station correspondence file supplied with the survey example.
-cat("```csv\n", paste(readLines(file.path(resources_directory, "examples", "survey", "correspondences", "stations.csv")),
+cat("```csv\n", paste(readLines(file.path(resources_directory, "examples", "survey", "mapping", "correspondences", "stations.csv")),
   collapse = "\n"), "\n```\n", sep = "")
 ```
 
@@ -267,88 +261,78 @@ See [Catalogue mapping](mapping.html) for matching order, resolution outcomes an
 
 Every file below is included in the complete archive and in the installed package.
 
-### Survey configurations
+### Survey form and catalogues
 
 Directory: `examples/survey/`.
 
 ```{r resources-survey, echo=FALSE, results='asis'}
-# List the survey form files, configurations and usage notes.
+# List the form files and usage notes, followed by each set of lookup and source settings.
 resource_table("examples/survey")
+```
+
+#### Incoming configuration
+
+```{r resources-incoming-configuration, echo=FALSE, results='asis'}
+resource_table("examples/survey/catalogues/incoming")
+```
+
+#### Target configuration
+
+```{r resources-target-configuration, echo=FALSE, results='asis'}
+resource_table("examples/survey/catalogues/target")
+```
+
+### Mapping files
+
+```{r resources-mapping-files, echo=FALSE, results='asis'}
+resource_table("examples/survey/mapping")
 ```
 
 ### Mapping correspondence CSV
 
-Directory: `examples/survey/correspondences/`.
+Directory: `examples/survey/mapping/correspondences/`.
 
 ```{r resources-correspondences, echo=FALSE, results='asis'}
 # Describe the station file as a correspondence rather than a reference table.
-resource_table("examples/survey/correspondences",
+resource_table("examples/survey/mapping/correspondences",
   c("stations.csv" = "Explicit source station IDs and target station codes."))
 ```
 
-### Source code lists
+### Incoming code lists
 
-Directory: `examples/survey/catalogue-source/code_lists/`.
+Directory: `examples/survey/catalogues/incoming/code_lists/`.
 
 These records use technical identifiers; observer names allow rebound to the target name lookup.
 
 ```{r resources-source-catalogue, echo=FALSE, results='asis'}
 # List the complete source catalogue, including metadata and lookup aliases.
-resource_table("examples/survey/catalogue-source/code_lists")
+resource_table("examples/survey/catalogues/incoming/code_lists")
 ```
 
 ### Target code lists
 
-Directory: `examples/survey/catalogue/code_lists/`.
+Directory: `examples/survey/catalogues/target/code_lists/`.
 
 These tables contain the station and observer codes expected by the survey form model.
 
 ```{r resources-target-catalogue, echo=FALSE, results='asis'}
 # List the complete target code-list catalogue.
-resource_table("examples/survey/catalogue/code_lists")
+resource_table("examples/survey/catalogues/target/code_lists")
 ```
 
 ### Contact registry
 
-Directory: `examples/survey/catalogue/registries/`.
+Directory: `examples/survey/catalogues/target/registries/`.
 
 ```{r resources-registry, echo=FALSE, results='asis'}
 # List the contact registry used by the reference preparation examples.
-resource_table("examples/survey/catalogue/registries")
+resource_table("examples/survey/catalogues/target/registries")
 ```
 
-### Private source template and overview
+### Examples overview
 
-Directory: `examples/`.
-
-The private-source template needs your catalogue URLs and user name before use.
-
-```{r resources-private-template, echo=FALSE, results='asis'}
-# List the private HTTPS template and overview of the bundled examples.
+```{r resources-example-overview, echo=FALSE, results='asis'}
 resource_table("examples")
 ```
 
-See [Getting started](form.model.html) to load the survey form model.
-
-## Use the published catalogues
-
-The same catalogue files can be retrieved directly from the website.
-
-```{r resources-online, eval=FALSE}
-# Load the catalogue retrieval functions.
-library(form.model)
-# Choose a temporary cache for these downloads.
-resources_cache_directory <- tempfile("survey-resources-")
-# Configure the published target code lists.
-reference_source_configuration <- reference_source(
-  "https://ultreia-io.github.io/form.model/examples/survey/catalogue/code_lists/", resources_cache_directory)
-# Retrieve the station and observer tables, verifying their checksums.
-reference_values <- get_reference_tables(c("observers", "stations"), reference_source_configuration)
-# Configure the published contact registry.
-reference_registry_source <- reference_source(
-  "https://ultreia-io.github.io/form.model/examples/survey/catalogue/registries/", resources_cache_directory)
-# Retrieve and verify the contact table.
-reference_registry_tables <- get_reference_tables("contacts", reference_registry_source)
-# Remove the temporary files created by this example.
-unlink(resources_cache_directory, recursive = TRUE)
-```
+See [Getting started](form.model.html) to load the survey form model. [Use remote catalogue sources](remote-catalogues.html) explains how to retrieve the published catalogues over HTTPS.

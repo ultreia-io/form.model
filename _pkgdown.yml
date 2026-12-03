@@ -6,7 +6,7 @@ reference:
   - title: Load and select
     contents: [load_form_model, read_form_model, select_form_model, form_resource]
   - title: Check and construct
-    contents: [form_schema, check_form_model, as_form_model, form_value_matches_type]
+    contents: [read_form_schema, check_form_model, as_form_model, form_value_matches_type, require_nonempty_string, require_unique_named_list]
   - title: Inspect
     contents:
       - form_definition
@@ -15,21 +15,23 @@ reference:
       - form_field
       - form_sheets
       - form_layout
-      - form_references
+      - get_form_catalogue_table_ids
       - print.form_model
       - print.form_model_check
-  - title: Reference data classes
-    contents: [reference_configuration-class, reference_source-class, reference_index-class, mapping_configuration-class, mapping_references-class, reference_env-class]
-  - title: Reference configurations and catalogues
-    contents: [reference_schema, read_reference_configuration, reference_source, print.reference_source, read_reference_catalogue, get_reference_tables, prepare_model_references]
+  - title: Catalogue and lookup classes
+    contents: [catalogue_configuration-class, catalogue_source-class, lookup_index-class, mapping_configuration-class, prepared_catalogue_mapping-class]
+  - title: Catalogue configuration and retrieval
+    contents: [read_catalogues_configuration_schema, read_catalogues_sources_schema, read_catalogues_configuration,
+      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration,
+      create_catalogue_source, print.catalogue_source, read_catalogue_manifest, load_catalogue_tables, prepare_form_catalogue_lookups]
   - title: Lookups
-    contents: [resolve_reference_lookups, reference_index, reference_match_rows, normalized_name_key]
+    contents: [resolve_form_catalogue_lookups, build_lookup_index, find_matching_row_indices]
   - title: Catalogue mappings
-    contents: [mapping_schema, read_mapping_configuration, resolve_mapping_lookups, prepare_mapping_references, map_reference_values]
+    contents: [read_mapping_schema, read_mapping_configuration, resolve_mapping_lookups, prepare_catalogue_mapping, map_catalogue_values]
 articles:
   - title: Guides
     navbar: Guides
-    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, references, mapping, resources]
+    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, references, remote-catalogues, mapping, resources]
 navbar:
   structure:
     left: [intro, reference, articles, news, coverage, community]
@@ -48,6 +50,8 @@ navbar:
           href: articles/downstream-packages.html
         - text: Work with reference catalogues
           href: articles/references.html
+        - text: Use remote catalogue sources
+          href: articles/remote-catalogues.html
         - text: Catalogue mapping contract
           href: articles/mapping.html
         - text: Package resources

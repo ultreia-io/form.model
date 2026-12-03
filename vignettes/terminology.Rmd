@@ -91,19 +91,19 @@ The package uses these classes for checked form models, references and mappings.
 |---------------------------|-------------------------------------------------------------|
 | `form_model`              | Checked form model and its original definition.             |
 | `form_model_check`        | Diagnostics from checking a form model definition.         |
-| `reference_configuration` | Catalogue sources and declared lookup policies.             |
-| `reference_source`        | Retrieval settings, authentication and cache location.      |
-| `reference_index`         | Reference rows and reusable matching indexes.               |
+| `catalogue_configuration` | Catalogue sources and declared lookup policies.             |
+| `catalogue_source`        | Retrieval settings, authentication and cache location.      |
+| `lookup_index`         | Reference rows and reusable matching indexes.               |
 | `mapping_configuration`   | Validated correspondences between two catalogues.           |
-| `mapping_references`      | Prepared catalogue indexes, correspondences and provenance. |
-| `reference_env`           | Internal marker for a YAML `!env` value, consumed on read.  |
+| `prepared_catalogue_mapping`      | Prepared catalogue indexes, correspondences and provenance. |
+| `catalogue_environment_variable`           | Internal marker for a YAML `!env` value, consumed on read.  |
 
 See `read_form_model()` and `check_form_model()` for form model classes.
 Reference and mapping classes have help pages named `<class>-class`.
 
 ```{r class-help, eval=FALSE}
 # Open the help page for prepared mapping reference objects.
-help("mapping_references-class", package = "form.model")
+help("prepared_catalogue_mapping-class", package = "form.model")
 ```
 
-`map_reference_values()` returns a data frame with provenance.
+`map_catalogue_values()` returns a data frame with provenance.

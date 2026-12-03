@@ -34,7 +34,7 @@ Consumers share the form model instead of each maintaining their own description
 ## Reference catalogues
 
 Catalogue configurations describe where to retrieve the tables, how to authenticate and how each lookup matches text.
-`prepare_model_references()` loads the tables required by a form model, verifies their checksums and prepares lookups with catalogue-owned aliases.
+`prepare_form_catalogue_lookups()` loads the tables required by a form model, verifies their checksums and prepares lookups with catalogue-owned aliases.
 Verified files can be reused offline.
 
 Catalogue mappings translate values between independently configured catalogues using explicit correspondences or shared properties.

@@ -56,7 +56,7 @@ stopifnot(file.exists(model_resource_path))
 # Load the definition with the exact survey identity and version.
 model_definition <- select_form_model(model_resource_path, "survey", "2026.2")
 # Inspect its catalogue and table requirements.
-form_references(model_definition)
+get_form_catalogue_table_ids(model_definition)
 ```
 
 Selection reads only supplied paths, validates all of them, and requires exactly one matching identity tuple.
@@ -80,11 +80,11 @@ Fields retain declaration order; coordinates are one-based. Field IDs use `<shee
 
 Accessors expose declarations without executing constraints or loading reference data.
 
-See `?form_fields`, `?form_field`, `?form_layout` and `?form_references` for details.
+See `?form_fields`, `?form_field`, `?form_layout` and `?get_form_catalogue_table_ids` for details.
 
 ## Pass models and dependencies explicitly
 
-A validator can accept a form model, submitted data and references prepared with `prepare_model_references()`.
+A validator can accept a form model, submitted data and references prepared with `prepare_form_catalogue_lookups()`.
 
 A form package must not fetch snapshots, connect to a database, or write files during package loading.
 

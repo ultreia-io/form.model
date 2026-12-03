@@ -11,10 +11,11 @@ Each public API file contains its functions and their documentation. The matchin
 
 | File                    | Responsibility                                                         |
 |-------------------------|------------------------------------------------------------------------|
+| `arguments.R`           | Check string arguments shared by form models, catalogues and mappings. |
 | `model.R`               | Load, check and inspect form models and check field types.              |
 | `model-internal.R`      | Parse YAML, check schemas and model consistency, and decode layouts.    |
-| `references.R`          | Read reference configurations, retrieve tables and prepare lookups.     |
-| `references-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
+| `catalogues.R`          | Read catalogue configurations, retrieve tables and prepare lookups.    |
+| `catalogues-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
 | `mapping.R`             | Read mappings, prepare catalogues and resolve correspondences.          |
 | `mapping-internal.R`    | Check mappings and read correspondence files.                           |
 | `form.model-package.R`  | Provide package-level documentation.                                   |
@@ -29,7 +30,7 @@ read_form_model()
   |     +-- yaml::yaml.load() Parse data without evaluating expressions
   +-- as_form_model()
         +-- check_form_model()
-              +-- form_schema()    Load the package-owned structural schema
+              +-- read_form_schema()    Load the package-owned structural schema
               +-- schema_check()   Check properties and value types
               +-- semantic_check() Check references and consistency
 ```
