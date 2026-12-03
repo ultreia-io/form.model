@@ -1,0 +1,38 @@
+# Defines catalogue tables and lookup settings.
+dialect: form.model/catalogues-configuration/1
+contract_version: 1.0.0
+root: configuration
+definitions:
+  # Format versioning is independent of catalogue publications and table revisions.
+  configuration:
+    type: mapping
+    required: [schema_version, catalogues]
+    properties:
+      schema_version: {type: string, enum: ['1.0.0']}
+      # Keys name catalogues such as code_lists or registries; at least one is required.
+      catalogues:
+        type: mapping
+        min_items: 1
+        values: {ref: catalogue}
+  catalogue:
+    type: mapping
+    required: [tables]
+    properties:
+      # Consumers use the catalogue ID as its label when this field is omitted.
+      label: {type: string, min_length: 1}
+      # Table IDs map to lookup definitions, whose keys are actual column names.
+      tables:
+        type: mapping
+        min_items: 1
+        values:
+          type: mapping
+          min_items: 1
+          values: {ref: lookup}
+  # Both settings are explicit in YAML; name matching adds a normalized-name fallback.
+  # Catalogue aliases are supplied by catalogue data, not by these lookup settings.
+  lookup:
+    type: mapping
+    required: [matching, ignore_case]
+    properties:
+      matching: {type: string, enum: [exact, name]}
+      ignore_case: {type: boolean}

@@ -1,0 +1,10 @@
+schema_version: "1.0.0"
+catalogues:
+  code_lists:
+    label: Source survey code lists
+    tables:
+      stations:
+        id: {matching: exact, ignore_case: true}
+      observers:
+        id: {matching: exact, ignore_case: true}
+        name: {matching: name, ignore_case: true}

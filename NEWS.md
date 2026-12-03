@@ -1,3 +1,10 @@
+# form.model 0.8.0
+
+* Separate catalogue definitions and sources into two YAML files. Save both in portable snapshots that preserve relative CSV paths and verify file checksums.
+* Rename model accessors and catalogue functions. Add shared helpers for argument checks and file checksums.
+* Update the survey examples and catalogue guides. Publish only public help on the website.
+* Make CRAN submission optional in the GitHub release workflow.
+
 # form.model 0.7.0
 
 * Merge `form.references` into `form.model`, adding catalogue retrieval, text lookups and mappings.

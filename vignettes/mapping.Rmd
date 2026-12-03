@@ -21,7 +21,7 @@ A second catalogue represents the same stations and observers using technical ID
 
 The model stays unchanged: the mapping supplies the reference codes it already expects.
 
-All example files live together under `examples/survey/` in the installed package.
+Under `examples/survey/` in the installed package, `catalogues/incoming/` contains the technical IDs and `catalogues/target/` contains the survey codes. The mapping YAML and its correspondence CSV are in `mapping/`.
 
 Download the complete example from [Package resources](resources.html#example-downloads).
 
@@ -37,20 +37,22 @@ library(form.model)
 # Locate the survey files bundled with the installed package.
 resources_directory <- system.file("examples", "survey", package = "form.model")
 # Read the source catalogue configuration, which uses technical IDs.
-source_references_configuration <- read_reference_configuration(
-  file.path(resources_directory, "references-source.yaml"))
+source_references_configuration <- read_catalogues_configuration(
+  file.path(resources_directory, "catalogues", "incoming", "catalogues-configuration.yaml"),
+  sources_path = file.path(resources_directory, "catalogues", "incoming", "catalogues-sources.yaml"))
 # Read the target configuration, which supplies the survey model's codes.
-target_references_configuration <- read_reference_configuration(
-  file.path(resources_directory, "references.yaml"))
+target_references_configuration <- read_catalogues_configuration(
+  file.path(resources_directory, "catalogues", "target", "catalogues-configuration.yaml"),
+  sources_path = file.path(resources_directory, "catalogues", "target", "catalogues-sources.yaml"))
 # Bind both configurations to the names used in mapping.yaml.
 references_configurations <- list(
   source = source_references_configuration,
   target = target_references_configuration)
 # Load the source station and observer tables into a temporary cache.
-source_tables <- get_reference_tables(
+source_tables <- load_catalogue_tables(
   c("stations", "observers"), source_references_configuration$catalogues$code_lists$source)
 # Load the target station and observer tables into a separate temporary cache.
-target_tables <- get_reference_tables(
+target_tables <- load_catalogue_tables(
   c("stations", "observers"), target_references_configuration$catalogues$code_lists$source)
 ```
 
@@ -88,9 +90,9 @@ Preparation reuses the verified caches populated above and builds the required i
 
 ```{r mapping-prepare}
 # Read the mapping declarations and resolve their lookup defaults and file paths.
-mapping_configuration <- read_mapping_configuration(file.path(resources_directory, "mapping.yaml"))
+mapping_configuration <- read_mapping_configuration(file.path(resources_directory, "mapping", "mapping.yaml"))
 # Prepare lookup indexes and correspondences using the cached catalogue data.
-mapping_references <- prepare_mapping_references(mapping_configuration, references_configurations, offline = TRUE)
+prepared_catalogue_mapping <- prepare_catalogue_mapping(mapping_configuration, references_configurations, offline = TRUE)
 ```
 
 Each statement below displays the source value, target value, resolution status and stage.
@@ -103,7 +105,7 @@ Each statement below displays the source value, target value, resolution status 
 
 ```{r mapping-direct}
 # Resolve the station through the CSV and display the four summary columns.
-map_reference_values(mapping_references, "stations", "station-north")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", "station-north")[, 1:4]
 ```
 
 ### REBOUND through a source property
@@ -114,7 +116,7 @@ The target name lookup normalizes the word order to match `Alice Example` and re
 
 ```{r mapping-rebound}
 # Find the source observer by ID, then match its name in the target catalogue.
-map_reference_values(mapping_references, "observers", "person-alice", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-alice", source_lookup = "id")[, 1:4]
 ```
 
 ### DIRECT with unchanged input
@@ -123,7 +125,7 @@ Supplying `Alice Example` directly needs only the target name lookup; no source 
 
 ```{r mapping-unchanged}
 # Send the supplied name directly to the target observer lookup.
-map_reference_values(mapping_references, "observers", "Alice Example", source_lookup = "name")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "Alice Example", source_lookup = "name")[, 1:4]
 ```
 
 ## Catalogue aliases and matching
@@ -134,7 +136,7 @@ The source ID alias `former-alice` resolves to `person-alice` before the name is
 
 ```{r mapping-source-alias}
 # Resolve the former source ID through its catalogue alias before reading the name.
-map_reference_values(mapping_references, "observers", "former-alice", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "former-alice", source_lookup = "id")[, 1:4]
 ```
 
 ### A target alias applies after a CSV correspondence
@@ -143,7 +145,7 @@ map_reference_values(mapping_references, "observers", "former-alice", source_loo
 
 ```{r mapping-target-alias}
 # Translate the CSV value OLD-STATION through the target catalogue's code alias.
-map_reference_values(mapping_references, "stations", "station-legacy")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", "station-legacy")[, 1:4]
 ```
 
 ### CSV matching does not apply source aliases or case folding
@@ -152,7 +154,7 @@ map_reference_values(mapping_references, "stations", "station-legacy")[, 1:4]
 
 ```{r mapping-csv-exact}
 # Show that a source alias and an uppercase variant are not exact CSV keys.
-map_reference_values(mapping_references, "stations", c("former-north", "STATION-NORTH"))[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", c("former-north", "STATION-NORTH"))[, 1:4]
 ```
 
 ### Unchanged input does not apply source aliases
@@ -161,7 +163,7 @@ map_reference_values(mapping_references, "stations", c("former-north", "STATION-
 
 ```{r mapping-unchanged-source-alias}
 # Show that an alias belonging only to the source is unknown to the target lookup.
-map_reference_values(mapping_references, "observers", "A. Example", source_lookup = "name")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "A. Example", source_lookup = "name")[, 1:4]
 ```
 
 ### Catalogue lookups retain their configured case handling
@@ -170,7 +172,7 @@ The source ID lookup ignores case, so `PERSON-BOB` resolves to observer `BOB`.
 
 ```{r mapping-ignore-case}
 # Resolve the uppercase ID using the source lookup's ignore_case setting.
-map_reference_values(mapping_references, "observers", "PERSON-BOB", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "PERSON-BOB", source_lookup = "id")[, 1:4]
 ```
 
 ### Normalized names work after rebound
@@ -179,7 +181,7 @@ map_reference_values(mapping_references, "observers", "PERSON-BOB", source_looku
 
 ```{r mapping-rebound-normalized}
 # Match the source name Example, Alice after normalizing punctuation and word order.
-map_reference_values(mapping_references, "observers", "person-alice-formatted", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-alice-formatted", source_lookup = "id")[, 1:4]
 ```
 
 ### Name normalization is not fuzzy matching
@@ -188,7 +190,7 @@ Word order and punctuation normalize, but a misspelling such as `Alic Example` r
 
 ```{r mapping-normalized-not-fuzzy}
 # Compare a normalized match with a misspelling that remains unresolved.
-map_reference_values(mapping_references, "observers", c("Example, Alice", "Alic Example"), source_lookup = "name")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", c("Example, Alice", "Alic Example"), source_lookup = "name")[, 1:4]
 ```
 
 ## Unresolved inputs
@@ -199,7 +201,7 @@ map_reference_values(mapping_references, "observers", c("Example, Alice", "Alic 
 
 ```{r mapping-missing-input}
 # Show the missing_input result for each supported representation of absent input.
-map_reference_values(mapping_references, "stations", list(NULL, NA_character_, ""))[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", list(NULL, NA_character_, ""))[, 1:4]
 ```
 
 ### Missing source record
@@ -208,7 +210,7 @@ map_reference_values(mapping_references, "stations", list(NULL, NA_character_, "
 
 ```{r mapping-missing-source}
 # Report a missing source record without attempting a target lookup.
-map_reference_values(mapping_references, "observers", "person-absent", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-absent", source_lookup = "id")[, 1:4]
 ```
 
 ### Missing source property
@@ -217,7 +219,7 @@ map_reference_values(mapping_references, "observers", "person-absent", source_lo
 
 ```{r mapping-missing-property}
 # Report that the source observer exists but its required name is empty.
-map_reference_values(mapping_references, "observers", "person-no-name", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-no-name", source_lookup = "id")[, 1:4]
 ```
 
 ### No CSV correspondence
@@ -226,7 +228,7 @@ map_reference_values(mapping_references, "observers", "person-no-name", source_l
 
 ```{r mapping-missing-correspondence}
 # Report that the supplied station ID has no entry in the correspondence CSV.
-map_reference_values(mapping_references, "stations", "station-unmapped")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", "station-unmapped")[, 1:4]
 ```
 
 ### No automatic fallback to the input
@@ -235,7 +237,7 @@ Although `001` is a valid target code, it has no source key in this CSV and rema
 
 ```{r mapping-no-fallback}
 # Show that an absent CSV key does not fall back to a direct target code lookup.
-map_reference_values(mapping_references, "stations", "001")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", "001")[, 1:4]
 ```
 
 ### No target match after a CSV correspondence
@@ -244,7 +246,7 @@ map_reference_values(mapping_references, "stations", "001")[, 1:4]
 
 ```{r mapping-missing-target}
 # Report that the CSV's target value 999 is absent from the target catalogue.
-map_reference_values(mapping_references, "stations", "station-absent")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", "station-absent")[, 1:4]
 ```
 
 ### No target match after rebound
@@ -253,7 +255,7 @@ map_reference_values(mapping_references, "stations", "station-absent")[, 1:4]
 
 ```{r mapping-unlisted-person}
 # Report that the source observer's name has no target match.
-map_reference_values(mapping_references, "observers", "person-unlisted", source_lookup = "id")[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-unlisted", source_lookup = "id")[, 1:4]
 ```
 
 ### Ambiguous source records
@@ -262,7 +264,7 @@ Two source observers share `person-duplicate`; rebound returns `ambiguous` and r
 
 ```{r mapping-ambiguous-source}
 # Retain both source row indexes when a technical ID identifies two observers.
-map_reference_values(mapping_references, "observers", "person-duplicate", source_lookup = "id")[
+map_catalogue_values(prepared_catalogue_mapping, "observers", "person-duplicate", source_lookup = "id")[
   c("source_value", "target_value", "status", "stage", "source_rows")]
 ```
 
@@ -272,7 +274,7 @@ map_reference_values(mapping_references, "observers", "person-duplicate", source
 
 ```{r mapping-ambiguous-csv}
 # Display both conflicting correspondence values without choosing a target.
-map_reference_values(mapping_references, "stations", "station-conflict")[
+map_catalogue_values(prepared_catalogue_mapping, "stations", "station-conflict")[
   c("source_value", "target_value", "status", "stage", "correspondence_values")]
 ```
 
@@ -284,7 +286,7 @@ The repeated `station-north,001` pair represents one correspondence, and every i
 
 ```{r mapping-repeated-input}
 # Preserve input order and repeated result rows while deduplicating identical CSV pairs.
-map_reference_values(mapping_references, "stations", c("station-south", "station-north", "station-north"))[, 1:4]
+map_catalogue_values(prepared_catalogue_mapping, "stations", c("station-south", "station-north", "station-north"))[, 1:4]
 ```
 
 ### Alternatives require explicit selection
@@ -293,7 +295,7 @@ An observer input could be an ID or a name, so omitting the selector produces a 
 
 ```{r mapping-selection-error}
 # Display the selector error as text so the remaining examples can continue.
-tryCatch(map_reference_values(mapping_references, "observers", "person-alice"), error = conditionMessage)
+tryCatch(map_catalogue_values(prepared_catalogue_mapping, "observers", "person-alice"), error = conditionMessage)
 ```
 
 ### Prepare only the required target
@@ -302,10 +304,10 @@ Preparing only stations needs the target station data and CSV; source rows and o
 
 ```{r mapping-selected-target}
 # Prepare only the target station table and its correspondence CSV.
-mapping_station_references <- prepare_mapping_references(
+mapping_station_references <- prepare_catalogue_mapping(
   mapping_configuration, references_configurations, targets = "stations", offline = TRUE)
 # Resolve a station using that smaller prepared selection.
-map_reference_values(mapping_station_references, "stations", "station-north")[, 1:4]
+map_catalogue_values(mapping_station_references, "stations", "station-north")[, 1:4]
 ```
 
 Unmapped source records do not prevent preparation; resolution considers only the supplied input values.
@@ -316,7 +318,7 @@ Results identify the selected mapping, target catalogue revision and corresponde
 
 ```{r mapping-provenance}
 # Retain a complete mapping result, including its provenance attribute.
-result <- map_reference_values(mapping_references, "stations", "station-north")
+result <- map_catalogue_values(prepared_catalogue_mapping, "stations", "station-north")
 # Extract the provenance recorded during preparation and resolution.
 provenance <- attr(result, "provenance")
 # Display the selected source table, lookup, correspondence file and target property.
@@ -345,6 +347,20 @@ for (references_configuration in references_configurations) {
 ## Configuration resources
 
 See [Package resources](resources.html#mapping-configuration-schema) for the schema, fields and defaults.
+
+### Mapping template
+
+Adapt this template to your source and target catalogues. For the CSV variant, supply your own correspondence file at the declared path.
+
+```{r mapping-template, echo=FALSE, results='asis'}
+example <- form.model::resolve_package_resource_path("examples/mapping.example.yaml", "form.model")
+if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
+  cat("[Download mapping.example.yaml](../examples/mapping.example.yaml)\n\n")
+} else {
+  cat("The package includes `examples/mapping.example.yaml`.\n\n")
+}
+cat("```yaml\n", paste(readLines(example), collapse = "\n"), "\n```\n", sep = "")
+```
 
 ## Correspondence sources
 
@@ -387,7 +403,7 @@ Without `source.property` or `file`, submit the supplied value directly to the t
 
 ## Catalogue matching
 
-Catalogue lookups reuse `reference_index()` and `reference_match_rows()` in this order:
+Catalogue lookups reuse `build_lookup_index()` and `find_matching_row_indices()` in this order:
 
 1. Exact matching.
 2. Catalogue aliases.
@@ -428,8 +444,8 @@ No correspondence silently substitutes zero, false or an unknown code.
 
 1. **Read** with `read_mapping_configuration(path)`: validate YAML, apply lookup defaults and make file paths absolute.
 2. **Check declarations** with `resolve_mapping_lookups()`: verify configuration, catalogue, table and lookup selections.
-3. **Prepare** with `prepare_mapping_references()`: load selected mappings and their dependencies, and build indexes.
-4. **Resolve** with `map_reference_values()`: translate encountered values for one selected mapping.
+3. **Prepare** with `prepare_catalogue_mapping()`: load selected mappings and their dependencies, and build indexes.
+4. **Resolve** with `map_catalogue_values()`: translate encountered values for one selected mapping.
 
 Reading the YAML does not open correspondence files or retrieve catalogue data.
 

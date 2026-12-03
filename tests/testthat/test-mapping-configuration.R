@@ -2,7 +2,7 @@ test_that("mapping defaults and paths resolve without reading correspondence dat
   fixture <- mapping_test_fixture()
   fixture$definition$mappings$stations$file <- "not-created.csv"
   withr::local_dir(withr::local_tempdir())
-  local_mocked_bindings(get_reference_tables = function(...) stop("Unexpected catalogue retrieval"))
+  local_mocked_bindings(load_catalogue_tables = function(...) stop("Unexpected catalogue retrieval"))
   mapping <- mapping_test_read(fixture)
   expect_s3_class(mapping, "mapping_configuration")
   expect_length(mapping$mappings$stations, 1L)
@@ -23,8 +23,8 @@ test_that("mapping defaults and paths resolve without reading correspondence dat
 
 test_that("mapping schema rejects unsupported versions and malformed structures", {
   fixture <- mapping_test_fixture()
-  expect_identical(mapping_schema()$contract_version, "1.0.0")
-  expect_error(mapping_schema("2.0.0"), "Unsupported mapping schema version", fixed = TRUE)
+  expect_identical(read_mapping_schema()$contract_version, "1.0.0")
+  expect_error(read_mapping_schema("2.0.0"), "Unsupported mapping schema version", fixed = TRUE)
   scenarios <- list(
     missing_version = function(x) { x$schema_version <- NULL; x },
     unsupported_version = function(x) { x$schema_version <- "2.0.0"; x },
@@ -80,7 +80,7 @@ test_that("lookup declarations fail separately from catalogue loading", {
   fixture <- mapping_test_fixture()
   mapping <- mapping_test_read(fixture)
   original <- mapping
-  local_mocked_bindings(get_reference_tables = function(...) stop("Unexpected catalogue retrieval"))
+  local_mocked_bindings(load_catalogue_tables = function(...) stop("Unexpected catalogue retrieval"))
   resolved <- resolve_mapping_lookups(mapping, fixture$configurations)
   expect_identical(mapping, original)
   expect_identical(attr(resolved, "mapping_lookups")$observers[[1L]]$target$matching, "name")

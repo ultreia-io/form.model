@@ -12,7 +12,7 @@ test_that("single downloads preserve the exact bytes of the source", {
   source_bytes <- charToRaw("code\r\n001\r\n")
   writeBin(source_bytes, source_path)
 
-  download_reference_http_file(local_download_handle(source_path), destination)
+  download_catalogue_http_file(local_download_handle(source_path), destination)
   expect_identical(readBin(destination, "raw", n = length(source_bytes) + 1L), source_bytes)
 })
 
@@ -28,7 +28,7 @@ test_that("batch downloads retain destination order and report individual failur
   handles <- lapply(source_paths, local_download_handle)
   unlink(source_paths[[2L]])
 
-  transfers <- download_reference_http_files(handles, destinations)
+  transfers <- download_catalogue_http_files(handles, destinations)
   expect_identical(unname(transfers$success), c(TRUE, FALSE, TRUE))
   expect_identical(readBin(destinations[[1L]], "raw", n = length(first_bytes) + 1L), first_bytes)
   expect_identical(readBin(destinations[[3L]], "raw", n = length(last_bytes) + 1L), last_bytes)

@@ -40,7 +40,7 @@ Catalogue definitions and their data are not embedded in this object.
 
 \section{Use}{
 
-Pass the object and named \link[=reference_configuration-class]{reference_configuration} objects to \code{\link[=prepare_mapping_references]{prepare_mapping_references()}}.
+Pass the object and named \link[=catalogue_configuration-class]{catalogue_configuration} objects to \code{\link[=prepare_catalogue_mapping]{prepare_catalogue_mapping()}}.
 
 Mapping alternatives require an explicit, unambiguous selection; they are not fallbacks.
 
@@ -48,5 +48,5 @@ There are no class-specific S3 methods.
 }
 
 \seealso{
-\code{\link[=read_mapping_configuration]{read_mapping_configuration()}}, \code{\link[=resolve_mapping_lookups]{resolve_mapping_lookups()}}, \link[=mapping_references-class]{mapping_references}
+\code{\link[=read_mapping_configuration]{read_mapping_configuration()}}, \code{\link[=resolve_mapping_lookups]{resolve_mapping_lookups()}}, \link[=prepared_catalogue_mapping-class]{prepared_catalogue_mapping}
 }

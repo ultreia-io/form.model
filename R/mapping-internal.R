@@ -2,7 +2,7 @@
 
 # Validate this dialect independently of reference-source configuration.
 check_mapping_configuration <- function(configuration) {
-  schema <- mapping_schema()
+  schema <- read_mapping_schema()
   check <- function(value, node, path) {
     fail <- function(message) stop(path, ": ", message, call. = FALSE)
     while (!is.null(node$ref)) node <- schema$definitions[[node$ref]]
@@ -75,7 +75,7 @@ mapping_key <- function(values) {
   paste0(nchar(values), ":", values, collapse = "|")
 }
 
-mapping_column <- function(data, column, table) {
+require_mapping_column <- function(data, column, table) {
   if (sum(names(data) == column) != 1L)
     stop("Missing mapping column: ", table, ".", column, ".", call. = FALSE)
   invisible(NULL)
@@ -95,6 +95,6 @@ read_mapping_correspondences <- function(path) {
   if (!identical(names(data), c("source_value", "target_value")) || anyNA(data) || any(!nzchar(as.matrix(data))))
     stop("Correspondences require source_value,target_value with nonempty text values.", call. = FALSE)
   data <- unique(data)
-  list(data = data, index = reference_index(data, "source_value", ignore_case = FALSE),
-    provenance = list(path = path, sha256 = digest::digest(file = path, algo = "sha256")))
+  list(data = data, index = build_lookup_index(data, "source_value", ignore_case = FALSE),
+    provenance = list(path = path, sha256 = compute_file_sha256(path)))
 }

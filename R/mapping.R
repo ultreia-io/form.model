@@ -27,13 +27,13 @@
 #' - `mapping_lookups`: added to the returned copy by [resolve_mapping_lookups()], with resolved lookup policies.
 #'
 #' @section Use:
-#' Pass the object and named [reference_configuration-class] objects to [prepare_mapping_references()].
+#' Pass the object and named [catalogue_configuration-class] objects to [prepare_catalogue_mapping()].
 #'
 #' Mapping alternatives require an explicit, unambiguous selection; they are not fallbacks.
 #'
 #' There are no class-specific S3 methods.
 #'
-#' @seealso [read_mapping_configuration()], [resolve_mapping_lookups()], [mapping_references-class]
+#' @seealso [read_mapping_configuration()], [resolve_mapping_lookups()], [prepared_catalogue_mapping-class]
 #' @name mapping_configuration-class
 NULL
 
@@ -42,10 +42,10 @@ NULL
 #' @return The packaged schema as a nested list. Unsupported versions raise an error.
 #' @details Uses the package-specific `form.references/mapping-schema/1` dialect.
 #' @examples
-#' mapping_schema()$contract_version
+#' read_mapping_schema()$contract_version
 #' @export
-mapping_schema <- function(version = "1.0.0") {
-  scalar_text(version, "version")
+read_mapping_schema <- function(version = "1.0.0") {
+  require_nonempty_string(version, "version")
   if (!identical(version, "1.0.0"))
     stop("Unsupported mapping schema version.", call. = FALSE)
   yaml::read_yaml(system.file("schema", "mapping-1.0.0.yaml",
@@ -69,11 +69,11 @@ mapping_schema <- function(version = "1.0.0") {
 #'   existence, contents and table columns are checked during preparation.
 #' @examples
 #' mapping <- read_mapping_configuration(system.file(
-#'   "examples", "survey", "mapping.yaml", package = "form.model"))
+#'   "examples", "survey", "mapping", "mapping.yaml", package = "form.model"))
 #' names(mapping$mappings)
 #' @export
 read_mapping_configuration <- function(path) {
-  scalar_text(path, "path")
+  require_nonempty_string(path, "path")
   configuration <- yaml::read_yaml(path, eval.expr = FALSE, handlers = list(seq = as.list))
   check_mapping_configuration(configuration)
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
@@ -108,18 +108,18 @@ read_mapping_configuration <- function(path) {
   }
   class(configuration) <- "mapping_configuration"
   attr(configuration, "provenance") <- list(path = path,
-    sha256 = digest::digest(file = path, algo = "sha256"))
+    sha256 = compute_file_sha256(path))
   configuration
 }
 
 # Lookup resolution, preparation and value mapping ---------------------------
 
-#' Prepared mapping reference objects
+#' Prepared catalogue mappings
 #'
-#' An S3 `mapping_references` is a list holding the catalogue indexes and correspondences needed for value resolution.
+#' An S3 `prepared_catalogue_mapping` is a list holding the catalogue indexes and correspondences needed for value resolution.
 #'
 #' @section Construction:
-#' Use [prepare_mapping_references()] with a [mapping_configuration-class] and named reference configurations.
+#' Use [prepare_catalogue_mapping()] with a [mapping_configuration-class] and named reference configurations.
 #'
 #' Preparation loads the selected target mappings and their required data, checks columns and reads correspondence files.
 #'
@@ -128,7 +128,7 @@ read_mapping_configuration <- function(path) {
 #' @section Structure:
 #' - `mapping`: the mapping configuration, including resolved lookup policies.
 #' - `alternatives`: selected target tables and their alternatives, linked to the required reference indexes.
-#' - `references`: shared [reference_index-class] objects, each annotated with its lookup specification.
+#' - `references`: shared [lookup_index-class] objects, each annotated with its lookup specification.
 #' - `correspondences`: entries keyed by CSV path, containing `data`, an exact lookup `index` and file `provenance`.
 #' - `provenance`: catalogue table metadata, publication metadata, cached paths and any catalogue alias metadata.
 #'
@@ -139,7 +139,7 @@ read_mapping_configuration <- function(path) {
 #' Keys linking alternatives, reference indexes and provenance are internal identifiers.
 #'
 #' @section Use:
-#' Pass the object to [map_reference_values()] for each selected target and its encountered source values.
+#' Pass the object to [map_catalogue_values()] for each selected target and its encountered source values.
 #'
 #' Prepare it once and reuse it for successive calls; prepare it again when configuration or reference data changes.
 #'
@@ -149,14 +149,14 @@ read_mapping_configuration <- function(path) {
 #'
 #' There are no class-specific S3 methods.
 #'
-#' @seealso [prepare_mapping_references()], [map_reference_values()], [mapping_configuration-class]
-#' @name mapping_references-class
+#' @seealso [prepare_catalogue_mapping()], [map_catalogue_values()], [mapping_configuration-class]
+#' @name prepared_catalogue_mapping-class
 NULL
 
 #' Resolve the lookup declarations of a catalogue mapping
 #' @param mapping A configuration from read_mapping_configuration().
 #' @param configurations Named list of reference configurations from
-#'   read_reference_configuration(), keyed by the mapping's configuration names.
+#'   read_catalogues_configuration(), keyed by the mapping's configuration names.
 #' @return The mapping with a `mapping_lookups` attribute containing the resolved
 #'   lookup policies for every alternative. The input is unchanged.
 #' @details Checks both catalogue declarations without loading catalogue rows or
@@ -165,12 +165,12 @@ NULL
 resolve_mapping_lookups <- function(mapping, configurations) {
   if (!inherits(mapping, "mapping_configuration"))
     stop("Use read_mapping_configuration() first.", call. = FALSE)
-  if (!is.list(configurations) || is.null(names(configurations)) ||
-      anyNA(names(configurations)) || any(!nzchar(names(configurations))) || anyDuplicated(names(configurations)))
-    stop("configurations must be a uniquely named list of reference configurations.", call. = FALSE)
+  require_unique_named_list(configurations, "configurations")
+  if (!length(configurations))
+    stop("configurations must contain at least one reference configuration.", call. = FALSE)
   selected <- lapply(mapping$catalogues, function(selection) {
     configuration <- configurations[[selection$configuration]]
-    if (!inherits(configuration, "reference_configuration"))
+    if (!inherits(configuration, "catalogue_configuration"))
       stop("Missing reference configuration: ", selection$configuration, ".", call. = FALSE)
     catalogue <- configuration$catalogues[[selection$catalogue]]
     if (is.null(catalogue))
@@ -198,9 +198,9 @@ resolve_mapping_lookups <- function(mapping, configurations) {
 #' @inheritParams resolve_mapping_lookups
 #' @param targets Target table IDs to prepare; NULL selects every configured target.
 #' @param offline Use verified reference caches only. Correspondence CSVs are local files.
-#' @param catalogues Optional results from [get_reference_tables()], grouped first
+#' @param catalogues Optional results from [load_catalogue_tables()], grouped first
 #'   by configuration name and then by catalogue name. These supply tables already in memory.
-#' @return A [mapping_references-class] object retaining the selected alternatives,
+#' @return A [prepared_catalogue_mapping-class] object retaining the selected alternatives,
 #'   shared reference indexes, correspondence tables and provenance.
 #' @details Retrieves each required table once per configuration and catalogue.
 #'   Source rows are required only for property-based correspondences. File-based
@@ -213,20 +213,24 @@ resolve_mapping_lookups <- function(mapping, configurations) {
 #' @examples
 #' local({
 #'   directory <- system.file("examples", "survey", package = "form.model")
-#'   mapping <- read_mapping_configuration(file.path(directory, "mapping.yaml"))
-#'   source <- read_reference_configuration(file.path(directory, "references-source.yaml"))
-#'   target <- read_reference_configuration(file.path(directory, "references.yaml"))
+#'   mapping <- read_mapping_configuration(file.path(directory, "mapping", "mapping.yaml"))
+#'   source <- read_catalogues_configuration(
+#'     file.path(directory, "catalogues", "incoming", "catalogues-configuration.yaml"),
+#'     sources_path = file.path(directory, "catalogues", "incoming", "catalogues-sources.yaml"))
+#'   target <- read_catalogues_configuration(
+#'     file.path(directory, "catalogues", "target", "catalogues-configuration.yaml"),
+#'     sources_path = file.path(directory, "catalogues", "target", "catalogues-sources.yaml"))
 #'   configurations <- list(source = source, target = target)
 #'   on.exit({
 #'     for (configuration in configurations) {
 #'       for (catalogue in configuration$catalogues) unlink(catalogue$source$cache, recursive = TRUE)
 #'     }
 #'   })
-#'   prepared <- prepare_mapping_references(mapping, configurations)
-#'   map_reference_values(prepared, "stations", c("station-north", "station-unmapped"))[, 1:4]
+#'   prepared <- prepare_catalogue_mapping(mapping, configurations)
+#'   map_catalogue_values(prepared, "stations", c("station-north", "station-unmapped"))[, 1:4]
 #' })
 #' @export
-prepare_mapping_references <- function(mapping, configurations, targets = NULL, offline = FALSE, catalogues = NULL) {
+prepare_catalogue_mapping <- function(mapping, configurations, targets = NULL, offline = FALSE, catalogues = NULL) {
   if (!is.logical(offline) || length(offline) != 1L || is.na(offline))
     stop("offline must be TRUE or FALSE.", call. = FALSE)
   mapping <- resolve_mapping_lookups(mapping, configurations)
@@ -251,12 +255,12 @@ prepare_mapping_references <- function(mapping, configurations, targets = NULL, 
     specification <- group[[1L]]
     ids <- unique(vapply(group, `[[`, character(1), "table"))
     if (!is.null(catalogues)) {
-      return(require_reference_tables(ids,
+      return(require_loaded_catalogue_tables(ids,
         catalogues[[specification$configuration]][[specification$catalogue]],
         paste(specification$configuration, specification$catalogue, sep = "/")))
     }
     source <- configurations[[specification$configuration]]$catalogues[[specification$catalogue]]$source
-    get_reference_tables(ids, source, offline = offline)
+    load_catalogue_tables(ids, source, offline = offline)
   })
   references <- list()
   provenance <- list()
@@ -264,13 +268,13 @@ prepare_mapping_references <- function(mapping, configurations, targets = NULL, 
     specification <- lookups[[key]]
     catalogue <- retrieved[[mapping_catalogue_key(specification)]]
     data <- catalogue$data[[specification$table]]
-    mapping_column(data, specification$column, specification$table)
+    require_mapping_column(data, specification$column, specification$table)
     values <- data[[specification$column]]
     selected <- !is.na(values) & nzchar(values)
     aliases <- attr(data, "reference_aliases", exact = TRUE)
     data <- data[selected, , drop = FALSE]
     attr(data, "reference_aliases") <- aliases[specification$column]
-    references[[key]] <- reference_index(data, specification$column,
+    references[[key]] <- build_lookup_index(data, specification$column,
       matching = specification$matching, ignore_case = specification$ignore_case)
     references[[key]]$lookup <- specification
     row <- catalogue$catalogue[catalogue$catalogue$id == specification$table, , drop = FALSE]
@@ -287,11 +291,11 @@ prepare_mapping_references <- function(mapping, configurations, targets = NULL, 
       entry <- mapping$mappings[[target]][[i]]
       selected <- selections[[target]][[i]]
       target_key <- mapping_lookup_key(selected$target)
-      mapping_column(references[[target_key]]$data, entry$property, target)
+      require_mapping_column(references[[target_key]]$data, entry$property, target)
       source_key <- NULL
       if (!is.null(entry$source$property)) {
         source_key <- mapping_lookup_key(selected$source)
-        mapping_column(references[[source_key]]$data, entry$source$property, entry$source$table)
+        require_mapping_column(references[[source_key]]$data, entry$source$property, entry$source$table)
       }
       if (!is.null(entry$file) && is.null(correspondences[[entry$file]]))
         correspondences[[entry$file]] <<- read_mapping_correspondences(entry$file)
@@ -299,11 +303,11 @@ prepare_mapping_references <- function(mapping, configurations, targets = NULL, 
     })
   }
   structure(list(mapping = mapping, alternatives = alternatives, references = references,
-    correspondences = correspondences, provenance = provenance), class = "mapping_references")
+    correspondences = correspondences, provenance = provenance), class = "prepared_catalogue_mapping")
 }
 
 #' Resolve encountered source values to target reference values
-#' @param prepared A result from prepare_mapping_references().
+#' @param prepared A result from prepare_catalogue_mapping().
 #' @param target One prepared target table ID.
 #' @param values Character vector or list of scalar text values. NULL elements,
 #'   NA and empty text indicate missing input; other types are rejected.
@@ -327,17 +331,17 @@ prepare_mapping_references <- function(mapping, configurations, targets = NULL, 
 #'   lookups are evaluated together. The caller decides whether unresolved
 #'   results block a field, row or export.
 #' @export
-map_reference_values <- function(prepared, target, values, source_table = NULL,
+map_catalogue_values <- function(prepared, target, values, source_table = NULL,
                                  source_lookup = NULL, target_lookup = NULL, property = NULL) {
-  if (!inherits(prepared, "mapping_references"))
-    stop("Use prepare_mapping_references() first.", call. = FALSE)
-  scalar_text(target, "target")
+  if (!inherits(prepared, c("prepared_catalogue_mapping", "mapping_references")))
+    stop("Use prepare_catalogue_mapping() first.", call. = FALSE)
+  require_nonempty_string(target, "target")
   alternatives <- prepared$alternatives[[target]]
   if (is.null(alternatives)) stop("Target mapping was not prepared: ", target, ".", call. = FALSE)
   selectors <- list(source_table = source_table, source_lookup = source_lookup,
     target_lookup = target_lookup, property = property)
   for (name in names(selectors)) {
-    if (!is.null(selectors[[name]])) scalar_text(selectors[[name]], name)
+    if (!is.null(selectors[[name]])) require_nonempty_string(selectors[[name]], name)
   }
   selected <- vapply(alternatives, function(alternative) {
     entry <- alternative$mapping
@@ -354,8 +358,8 @@ map_reference_values <- function(prepared, target, values, source_table = NULL,
     stop("values must be a character vector or a list of text values.", call. = FALSE)
   inputs <- vapply(seq_along(values), function(i) {
     value <- values[[i]]
-    if (reference_null_value(value)) return(NA_character_)
-    if (!reference_text(value)) stop("Malformed mapping input: expected text or a missing value.", call. = FALSE)
+    if (is_missing_lookup_value(value)) return(NA_character_)
+    if (!is_lookup_text(value)) stop("Malformed mapping input: expected text or a missing value.", call. = FALSE)
     value
   }, character(1))
   distinct <- unique(inputs)
@@ -368,7 +372,7 @@ map_reference_values <- function(prepared, target, values, source_table = NULL,
   present <- which(!is.na(distinct) & nzchar(distinct))
   if (!is.null(entry$source$property)) {
     source_index <- prepared$references[[alternative$source_index]]
-    matches <- reference_match_rows(source_index, distinct[present])
+    matches <- find_matching_row_indices(source_index, distinct[present])
     for (j in seq_along(present)) {
       i <- present[j]
       rows <- matches[[j]]
@@ -382,7 +386,7 @@ map_reference_values <- function(prepared, target, values, source_table = NULL,
     }
   } else if (!is.null(entry$file)) {
     file <- prepared$correspondences[[entry$file]]
-    rows <- reference_match_rows(file$index, distinct[present])
+    rows <- find_matching_row_indices(file$index, distinct[present])
     for (j in seq_along(present)) {
       i <- present[j]
       mapped <- file$data$target_value[rows[[j]]]
@@ -397,7 +401,7 @@ map_reference_values <- function(prepared, target, values, source_table = NULL,
   ready <- which(!is.na(submitted))
   correspondence_values[ready] <- lapply(submitted[ready], identity)
   target_index <- prepared$references[[alternative$target_index]]
-  matches <- reference_match_rows(target_index, submitted[ready])
+  matches <- find_matching_row_indices(target_index, submitted[ready])
   for (j in seq_along(ready)) {
     i <- ready[j]
     rows <- matches[[j]]

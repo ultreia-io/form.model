@@ -9,22 +9,16 @@ vignette: >
 
 ## 1. Copy the example
 
+Save the example as `my-form.yaml` and adapt the fields and sheets to your workbook.
+
 ```{r example-download, echo=FALSE, results="asis"}
-# Offer a relative website download or the installed resource path.
+example <- form.model::resolve_package_resource_path("examples/form.example.yaml", "form.model")
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
-  # Render the relative download link.
-  cat("[Download the survey YAML](../examples/survey/form.yaml)\n")
+  cat("[Download form.example.yaml](../examples/form.example.yaml)\n\n")
 } else {
-  # Point readers to the bundled YAML definition.
-  cat("Find the YAML with `form_resource(\"examples/survey/form.yaml\", \"form.model\")`.\n")
+  cat("The package includes `examples/form.example.yaml`.\n\n")
 }
-```
-and save it as `my-form.yaml`.
-
-
-```{r, results='asis', echo=FALSE}
-# Display the bundled definition as a YAML example.
-cat("```yaml\n", paste(readLines(form.model::form_resource("examples/survey/form.yaml", "form.model")), collapse="\n"), "\n```\n", sep="")
+cat("```yaml\n", paste(readLines(example), collapse = "\n"), "\n```\n", sep = "")
 ```
 
 ## 2. Edit your fields

@@ -7,7 +7,7 @@
 as_form_model(definition, resource = "<list>")
 }
 \arguments{
-\item{definition}{Named list following \code{\link[=form_schema]{form_schema()}}; sequences are unnamed lists.}
+\item{definition}{Named list following \code{\link[=read_form_schema]{read_form_schema()}}; sequences are unnamed lists.}
 
 \item{resource}{Source label for diagnostics.}
 }

@@ -1,0 +1,215 @@
+---
+title: "Work with catalogues"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Work with catalogues}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+## About this guide
+
+> This guide loads the survey catalogues and shows how to find matching rows.
+
+Read the [Terminology](terminology.html) for the concepts used in this guide.
+
+Find the schemas and example downloads in [Package resources](resources.html).
+
+
+## Catalogue configuration template
+
+Use this template to declare the lookups your form model refers to. The survey walkthrough below uses its own bundled catalogue configuration.
+
+```{r catalogues-configuration-template, echo=FALSE, results='asis'}
+example <- form.model::resolve_package_resource_path("examples/catalogues-configuration.example.yaml", "form.model")
+if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
+  cat("[Download catalogues-configuration.example.yaml](../examples/catalogues-configuration.example.yaml)\n\n")
+} else {
+  cat("The package includes `examples/catalogues-configuration.example.yaml`.\n\n")
+}
+cat("```yaml\n", paste(readLines(example), collapse = "\n"), "\n```\n", sep = "")
+```
+
+## Prepare catalogue lookups from a form model
+
+The catalogue configuration defines the tables and how to look up values in them.
+The sources file tells R where to get each catalogue. Both files name their catalogues the same way.
+
+```{r}
+library(form.model)
+# Load the survey form model.
+form_model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+# Read the survey catalogue sources and lookup settings.
+survey_directory <- system.file("examples", "survey", package = "form.model")
+catalogue_configuration <- read_catalogues_configuration(
+  file.path(survey_directory, "catalogues", "target", "catalogues-configuration.yaml"),
+  sources_path = file.path(survey_directory, "catalogues", "target", "catalogues-sources.yaml")
+)
+# Use a temporary cache for all catalogue sources in this vignette.
+reference_cache_directory <- tempfile("survey-cache-")
+for (catalogue in names(catalogue_configuration$catalogues))
+  catalogue_configuration$catalogues[[catalogue]]$source$cache <- reference_cache_directory
+# Prepare the tables and lookups required by the form model using the configured sources.
+reference_preparation <- prepare_form_catalogue_lookups(
+  form_model_definition, catalogue_configuration)
+# Display the prepared reference identifiers.
+names(reference_preparation$references)
+```
+
+Aliases belong to their catalogue and use its authentication, checksums and cache.
+The catalogue row uses ID `_aliases_` and domain `catalogue`.
+Its path is `catalogue_aliases.csv`, relative to its catalogue source directory.
+Each row identifies a table, column, alias and canonical value; canonical targets must exist.
+
+Aliases are grouped once by table and column, then applied automatically by each required lookup.
+Consumers do not extract or pass alias mappings.
+For inspection, a prepared lookup's `$aliases` contains only that lookup's mappings.
+
+```{r}
+# Select the prepared station lookup.
+reference_station_snapshot <- reference_preparation$references[["code_lists/stations/code"]]
+# Find the canonical station row using its alias.
+find_matching_row_indices(reference_station_snapshot, "OLD-STATION")
+```
+
+## Retrieve tables explicitly
+
+The survey form model declares the code lists `stations` and `observers` and the registry `contacts`.
+The public example catalogues use those exact lowercase IDs.
+
+This example uses the installed catalogues and reuses the temporary cache created above.
+
+```{r}
+# Configure the installed code-list source.
+catalogue_source <- create_catalogue_source(
+  system.file("examples", "survey", "catalogues", "target", "code_lists", package = "form.model"), reference_cache_directory
+)
+# Retrieve the selected code-list tables and verify their checksums.
+reference_values <- load_catalogue_tables(c("observers", "stations"), catalogue_source)
+# Display the selected reference rows or values.
+reference_values$data$stations
+# Display the selected reference rows or values.
+reference_values$data$observers
+# Configure the reference catalogue sources.
+reference_registry_source <- create_catalogue_source(
+  system.file("examples", "survey", "catalogues", "target", "registries", package = "form.model"), reference_cache_directory
+)
+# Retrieve the selected reference tables and verify their checksums.
+reference_registry_tables <- load_catalogue_tables("contacts", reference_registry_source)
+# Display the selected reference rows or values.
+reference_registry_tables$data$contacts$email
+```
+
+All CSV columns remain text. Station code `001` keeps its leading zeros.
+
+`reference_values$catalogue` contains versions, source dates, paths and checksums for the selected references.
+
+`reference_values$paths` points to verified local files. `reference_values$publication` identifies the catalogue used.
+
+## Use configured lookups
+
+The survey configuration declares lookups for both catalogues.
+
+See [Package resources](resources.html#catalogue-schemas) for the fields and defaults.
+
+```{r}
+# Resolve reference lookups without changing the original form model.
+reference_resolved_form_model <- resolve_form_catalogue_lookups(form_model_definition, catalogue_configuration)
+# Group the downloaded tables by their configured catalogue names.
+reference_catalogues <- list(code_lists = reference_values$data, registries = reference_registry_tables$data)
+
+# Build every declared lookup using the downloaded tables.
+reference_indexes <- lapply(names(catalogue_configuration$catalogues), function(catalogue) {
+  # Read the table lookup definitions for this catalogue.
+  reference_tables <- catalogue_configuration$catalogues[[catalogue]]$tables
+  # Build the configured lookups for each table.
+  lapply(names(reference_tables), function(table) {
+    # Create a lookup index for each declared column.
+    reference_table_lookups <- lapply(names(reference_tables[[table]]), function(column) {
+      # Apply the column matching settings to the complete table.
+      do.call(build_lookup_index, c(
+        list(data = reference_catalogues[[catalogue]][[table]], column = column),
+        reference_tables[[table]][[column]][c("matching", "ignore_case")]
+      ))
+    })
+    # Name the indexes after their lookup columns.
+    names(reference_table_lookups) <- names(reference_tables[[table]])
+    # Return the named indexes for this table.
+    reference_table_lookups
+  }) |> stats::setNames(names(reference_tables))
+}) |> stats::setNames(names(catalogue_configuration$catalogues))
+
+# Select the station-code lookup index.
+reference_station_index <- reference_indexes$code_lists$stations$code
+# Find the station rows matching the submitted code.
+reference_station_rows <- find_matching_row_indices(reference_station_index, "001")
+# Display the selected reference rows or values.
+reference_station_index$data[reference_station_rows[[1]], , drop = FALSE]
+
+# Select the observer-code lookup index.
+reference_observer_index <- reference_indexes$code_lists$observers$code
+# Find observer rows using case-insensitive comparison.
+reference_observer_rows <- find_matching_row_indices(reference_observer_index, "alice")
+# Display the selected reference rows or values.
+reference_observer_index$data[reference_observer_rows[[1]], , drop = FALSE]
+
+# Select the contact-email lookup index.
+reference_email_index <- reference_indexes$registries$contacts$email
+# Find contact rows matching the submitted email.
+reference_email_rows <- find_matching_row_indices(reference_email_index, "ALICE@EXAMPLE.ORG")
+# Display the selected reference rows or values.
+reference_email_index$data[reference_email_rows[[1]], , drop = FALSE]
+
+# Select the contact-name lookup index.
+reference_name_index <- reference_indexes$registries$contacts$name
+# Compare a reordered name and an unknown name.
+reference_name_rows <- find_matching_row_indices(reference_name_index, c("Example Alice", "Unknown"))
+# Display the number of matching rows for each submitted value.
+lengths(reference_name_rows)
+# Display the selected reference rows or values.
+reference_name_index$data[reference_name_rows[[1]], , drop = FALSE]
+```
+
+The results retain canonical values and complete rows. Unknown values return no matching rows.
+
+## Reuse the cache
+
+Online calls fetch the YAML metadata first. CSVs are reused when their verified checksums match.
+
+Changed files are downloaded temporarily, checked, then installed in the cache.
+
+Missing HTTP files download concurrently, with four requests at a time by default.
+Set `max_connections` in `create_catalogue_source()` to change that limit.
+
+A failed download raises an error and leaves previous verified files intact. It never silently returns stale data.
+
+Offline mode makes no source requests and fails if a required cached file is missing or corrupt.
+
+```{r}
+# Retrieve verified tables from the local cache without contacting the source.
+reference_cached_tables <- load_catalogue_tables(c("observers", "stations"), catalogue_source, offline = TRUE)
+# Display the selected reference rows or values.
+reference_cached_tables$data$stations$code
+```
+
+Concurrent catalogue updates to the same cache are rejected with a busy-cache error.
+
+If a process was killed, remove its `.catalogue-lock` directory only after confirming no process still uses that cache.
+
+## Load catalogue tables without a model
+
+```{r}
+# Configure the reference catalogue sources.
+reference_station_tables <- load_catalogue_tables("stations", catalogue_source)
+# Display the selected reference rows or values.
+reference_station_tables$data$stations
+```
+
+IDs must match exactly; there is no prefix stripping, case conversion or inferred alias mapping.
+
+For HTTPS sources and password prompts, see [Use remote catalogue sources](remote-catalogues.html).
+
+```{r, include=FALSE}
+# Remove the temporary files created by this example.
+unlink(reference_cache_directory, recursive = TRUE)
+```

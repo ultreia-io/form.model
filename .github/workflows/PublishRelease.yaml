@@ -108,10 +108,11 @@ jobs:
           overwrite_files: false
           generate_release_notes: true
 
-  # Submit the exact published archive.
+  # Submit the exact published archive when enabled.
   cran:
     name: Submit to CRAN
     needs: publish
+    if: vars.SUBMIT_TO_CRAN == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

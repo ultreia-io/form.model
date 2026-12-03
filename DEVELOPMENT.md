@@ -11,10 +11,11 @@ Each public API file contains its functions and their documentation. The matchin
 
 | File                    | Responsibility                                                         |
 |-------------------------|------------------------------------------------------------------------|
+| `arguments.R`           | Check string arguments shared by form models, catalogues and mappings. |
 | `model.R`               | Load, check and inspect form models and check field types.              |
 | `model-internal.R`      | Parse YAML, check schemas and model consistency, and decode layouts.    |
-| `references.R`          | Read reference configurations, retrieve tables and prepare lookups.     |
-| `references-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
+| `catalogues.R`          | Read catalogue configurations, retrieve tables and prepare lookups.    |
+| `catalogues-internal.R` | Check configurations and handle retrieval, caching and indexing.       |
 | `mapping.R`             | Read mappings, prepare catalogues and resolve correspondences.          |
 | `mapping-internal.R`    | Check mappings and read correspondence files.                           |
 | `form.model-package.R`  | Provide package-level documentation.                                   |
@@ -23,13 +24,13 @@ Loading follows this call sequence:
 
 ```text
 read_form_model()
-  +-- form_resource()       Resolve the path when package is supplied
+  +-- resolve_package_resource_path()       Resolve the path when package is supplied
   +-- read_yaml_data()
   |     +-- yaml_profile()  Reject excluded YAML constructs
   |     +-- yaml::yaml.load() Parse data without evaluating expressions
   +-- as_form_model()
         +-- check_form_model()
-              +-- form_schema()    Load the package-owned structural schema
+              +-- read_form_schema()    Load the package-owned structural schema
               +-- schema_check()   Check properties and value types
               +-- semantic_check() Check references and consistency
 ```
@@ -94,7 +95,8 @@ The site build publishes the packaged schemas and examples as downloads.
    2. Merging automatically starts the **Publish Release** workflow.
 
 **Publish Release** verifies that the merged files match the checked commit. It publishes the checked
-Linux archive and its checksum on GitHub, submits the same archive to CRAN, and deploys the documentation.
+Linux archive and its checksum on GitHub and deploys the documentation.
+Set the repository Actions variable `SUBMIT_TO_CRAN` to `true` to submit the same archive to CRAN.
 
 ## Manual CRAN submission
 

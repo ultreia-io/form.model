@@ -1,0 +1,6 @@
+schema_version: "1.0.0"
+catalogues:
+  code_lists:
+    url: code_lists/
+  registries:
+    url: registries/

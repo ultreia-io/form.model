@@ -1,6 +1,10 @@
-pkgdown::clean_site(force = TRUE)
-pkgdown::init_site()
-pkgdown::build_site(new_process = FALSE, install = TRUE, preview = FALSE)
+# Keep private topics in the installed R help and exclude them from the website.
+site <- pkgdown::as_pkgdown()
+site$topics <- site$topics[!site$topics$internal, ]
+
+pkgdown::clean_site(site, force = TRUE)
+pkgdown::init_site(site)
+pkgdown::build_site(site, new_process = FALSE, install = TRUE, preview = FALSE)
 
 # Publish the packaged schemas and examples with their original paths.
 resource_directories <- c("schema", "examples")

@@ -2,8 +2,8 @@
 # Versions and source dates remain those maintained in each catalogue CSV.
 # Requires digest; this script never downloads data or deploys the website.
 directories <- commandArgs(trailingOnly = TRUE)
-if (!length(directories)) directories <- c("inst/examples/survey/catalogue/code_lists",
-  "inst/examples/survey/catalogue/registries", "inst/examples/survey/catalogue-source/code_lists")
+if (!length(directories)) directories <- c("inst/examples/survey/catalogues/target/code_lists",
+  "inst/examples/survey/catalogues/target/registries", "inst/examples/survey/catalogues/incoming/code_lists")
 published_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 for (source_directory in directories) {
   catalogue <- file.path(source_directory, "catalogue.csv")

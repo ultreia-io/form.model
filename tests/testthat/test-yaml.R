@@ -19,11 +19,11 @@ test_that("YAML typing never silently coerces identifiers or versions", {
     expect_error(read_form_model(yaml_file(changed)), "version: expected string")
   }
   changed <- sub("  version:.*", "  version: '01'", text)
-  expect_identical(form_metadata(read_form_model(yaml_file(changed)))$form$version, "01")
+  expect_identical(get_form_metadata(read_form_model(yaml_file(changed)))$form$version, "01")
   d <- definition()
   d$sheets[[1]]$fields[[1]]$enum <- list("001")
   model <- read_form_model(yaml_file(yaml::as.yaml(d)))
-  expect_identical(form_field(model, "Metadata.submission")$enum, list("001"))
+  expect_identical(get_form_field(model, "Metadata.submission")$enum, list("001"))
   d$sheets[[1]]$fields[[1]]$enum <- list(1)
   expect_bad(d, ".enum[1]", "incompatible")
 })

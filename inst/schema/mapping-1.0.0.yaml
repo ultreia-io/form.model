@@ -1,5 +1,5 @@
 # Package-specific catalogue-mapping contract, not JSON Schema.
-# Independent of schema/references-1.0.0.yaml and its configuration reader.
+# Mapping rules use independently configured catalogues.
 # Mapping nodes have unique, nonempty string keys; undeclared properties are rejected.
 # one_of accepts exactly one alternative; sequence is an ordered, unnamed list.
 # Keys under mappings identify target catalogue tables.
