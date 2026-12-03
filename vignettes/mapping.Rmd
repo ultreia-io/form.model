@@ -353,7 +353,7 @@ See [Package resources](resources.html#mapping-configuration-schema) for the sch
 Adapt this template to your source and target catalogues. For the CSV variant, supply your own correspondence file at the declared path.
 
 ```{r mapping-template, echo=FALSE, results='asis'}
-example <- form.model::form_resource("examples/mapping.example.yaml", "form.model")
+example <- form.model::resolve_package_resource_path("examples/mapping.example.yaml", "form.model")
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   cat("[Download mapping.example.yaml](../examples/mapping.example.yaml)\n\n")
 } else {

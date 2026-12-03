@@ -12,7 +12,7 @@ vignette: >
 Save the example as `my-form.yaml` and adapt the fields and sheets to your workbook.
 
 ```{r example-download, echo=FALSE, results="asis"}
-example <- form.model::form_resource("examples/form.example.yaml", "form.model")
+example <- form.model::resolve_package_resource_path("examples/form.example.yaml", "form.model")
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   cat("[Download form.example.yaml](../examples/form.example.yaml)\n\n")
 } else {

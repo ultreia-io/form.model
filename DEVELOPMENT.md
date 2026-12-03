@@ -24,7 +24,7 @@ Loading follows this call sequence:
 
 ```text
 read_form_model()
-  +-- form_resource()       Resolve the path when package is supplied
+  +-- resolve_package_resource_path()       Resolve the path when package is supplied
   +-- read_yaml_data()
   |     +-- yaml_profile()  Reject excluded YAML constructs
   |     +-- yaml::yaml.load() Parse data without evaluating expressions

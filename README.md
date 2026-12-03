@@ -31,7 +31,7 @@ A form model has an identity and version, so applications can explicitly select 
 
 Consumers share the form model instead of each maintaining their own description of the form.
 
-## Reference catalogues
+## Catalogues
 
 Catalogue configurations describe where to retrieve the tables, how to authenticate and how each lookup matches text.
 `prepare_form_catalogue_lookups()` loads the tables required by a form model, verifies their checksums and prepares lookups with catalogue-owned aliases.
@@ -82,7 +82,7 @@ The guide includes downloads of the YAML definition, populated form and empty fo
 
 ## Guides
 
-- [Work with reference catalogues](https://ultreia-io.github.io/form.model/articles/references.html)
+- [Work with catalogues](https://ultreia-io.github.io/form.model/articles/catalogues.html)
 - [Catalogue mapping contract](https://ultreia-io.github.io/form.model/articles/mapping.html)
 - [Package resources](https://ultreia-io.github.io/form.model/articles/resources.html)
 

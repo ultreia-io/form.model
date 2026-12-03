@@ -9,7 +9,7 @@ vignette: >
 
 Download the packaged schemas and survey example. This article also describes the YAML contracts for reference configurations and catalogue mappings.
 
-Use [Work with reference catalogues](references.html) for reference retrieval and [Catalogue mapping](mapping.html) for resolution.
+Use [Work with catalogues](catalogues.html) for reference retrieval and [Catalogue mapping](mapping.html) for resolution.
 
 ```{r resource-tables, include=FALSE}
 # Locate the resources supplied by this package.

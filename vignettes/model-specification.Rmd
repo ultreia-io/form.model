@@ -46,7 +46,7 @@ In tables, this applies within the same row. A field cannot depend on itself; mu
 
 The condition still permits a unit when length is empty.
 
-Reference bindings default to error severity. Use `severity: warning` for a warning.
+Catalogue bindings default to error severity. Use `severity: warning` for a warning.
 
 Declare tables under freely named catalogues:
 
@@ -63,7 +63,7 @@ contact_email: {location: C4, type: email, reference: {catalogue: people, table:
 
 Catalogue names have no built-in meaning. Matching settings and reference data belong outside the model.
 
-See `?form_fields` for the effective field properties returned by accessors.
+See `?get_form_fields` for the effective field properties returned by accessors.
 
 ## Workbook layouts
 
@@ -98,7 +98,7 @@ Use local field names. Keys must be nonempty, contain no repeated fields, and re
 
 Omit `primary_key` when no key is defined. Fixed-cell sheets cannot declare a primary key.
 
-`form_sheets()` and `form_definition()` retain the declaration without changing field constraints.
+`get_form_sheets()` and `form_definition()` retain the declaration without changing field constraints.
 
 This package checks key definitions. Checking submitted key values belongs to the validation package.
 

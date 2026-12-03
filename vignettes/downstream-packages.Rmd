@@ -50,7 +50,7 @@ The bundled example uses exactly the same installed-resource mechanism.
 
 ```{r}
 # Locate the installed survey definition.
-model_resource_path <- form_resource("examples/survey/form.yaml", "form.model")
+model_resource_path <- resolve_package_resource_path("examples/survey/form.yaml", "form.model")
 # Confirm that the installed resource exists.
 stopifnot(file.exists(model_resource_path))
 # Load the definition with the exact survey identity and version.
@@ -69,18 +69,18 @@ Package-relative paths cannot escape the installed package, including through sy
 
 ```{r}
 # Inspect observation fields in workbook column order.
-form_fields(model_definition, sheet = "Observations")
+get_form_fields(model_definition, sheet = "Observations")
 # Inspect the observation table layout.
-form_layout(model_definition, id = "Observations")
+get_form_sheet_layout(model_definition, id = "Observations")
 # Locate the submission identifier's row and column.
-form_field(model_definition, id = "Metadata.submission")[c("row", "column")]
+get_form_field(model_definition, id = "Metadata.submission")[c("row", "column")]
 ```
 
 Fields retain declaration order; coordinates are one-based. Field IDs use `<sheet>.<field>`.
 
 Accessors expose declarations without executing constraints or loading reference data.
 
-See `?form_fields`, `?form_field`, `?form_layout` and `?get_form_catalogue_table_ids` for details.
+See `?get_form_fields`, `?get_form_field`, `?get_form_sheet_layout` and `?get_form_catalogue_table_ids` for details.
 
 ## Pass models and dependencies explicitly
 

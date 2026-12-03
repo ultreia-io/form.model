@@ -1,15 +1,15 @@
 ---
-title: "Work with reference catalogues"
+title: "Work with catalogues"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Work with reference catalogues}
+  %\VignetteIndexEntry{Work with catalogues}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
 ## About this guide
 
-> This guide prepares the survey references, finds matching rows and demonstrates private catalogue configuration.
+> This guide loads the survey catalogues and shows how to find matching rows.
 
 Read the [Terminology](terminology.html) for the concepts used in this guide.
 
@@ -21,7 +21,7 @@ Find the schemas and example downloads in [Package resources](resources.html).
 Use this template to declare the lookups your form model refers to. The survey walkthrough below uses its own bundled catalogue configuration.
 
 ```{r catalogues-configuration-template, echo=FALSE, results='asis'}
-example <- form.model::form_resource("examples/catalogues-configuration.example.yaml", "form.model")
+example <- form.model::resolve_package_resource_path("examples/catalogues-configuration.example.yaml", "form.model")
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   cat("[Download catalogues-configuration.example.yaml](../examples/catalogues-configuration.example.yaml)\n\n")
 } else {
@@ -30,7 +30,7 @@ if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
 cat("```yaml\n", paste(readLines(example), collapse = "\n"), "\n```\n", sep = "")
 ```
 
-## Prepare references from a form model
+## Prepare catalogue lookups from a form model
 
 The catalogue configuration defines the tables and how to look up values in them.
 The sources file tells R where to get each catalogue. Both files name their catalogues the same way.
@@ -196,7 +196,7 @@ Concurrent catalogue updates to the same cache are rejected with a busy-cache er
 
 If a process was killed, remove its `.catalogue-lock` directory only after confirming no process still uses that cache.
 
-## Read references without a model
+## Load catalogue tables without a model
 
 ```{r}
 # Configure the reference catalogue sources.

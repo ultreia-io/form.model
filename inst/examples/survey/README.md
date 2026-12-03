@@ -63,9 +63,9 @@ Submission `001` is text and retains its leading zeros. Dates and Booleans use n
 
 All records and reference identifiers are synthetic, including `observer-1`, `observer-2` and `survey@example.org`.
 
-Retrieve the populated form with `form_resource("examples/survey/form.xlsx", "form.model")`.
+Retrieve the populated form with `resolve_package_resource_path("examples/survey/form.xlsx", "form.model")`.
 
-## Reference catalogues
+## Catalogues
 
 The survey catalogue supplies the station, observer and contact values used in the form.
 A second catalogue identifies the same stations and observers by technical IDs.

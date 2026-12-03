@@ -4,17 +4,17 @@ template:
   light-switch: true
 reference:
   - title: Load and select
-    contents: [load_form_model, read_form_model, select_form_model, form_resource]
+    contents: [load_form_model, read_form_model, select_form_model, resolve_package_resource_path, compute_file_sha256]
   - title: Check and construct
     contents: [read_form_schema, check_form_model, as_form_model, form_value_matches_type, require_nonempty_string, require_unique_named_list]
   - title: Inspect
     contents:
       - form_definition
-      - form_metadata
-      - form_fields
-      - form_field
-      - form_sheets
-      - form_layout
+      - get_form_metadata
+      - get_form_fields
+      - get_form_field
+      - get_form_sheets
+      - get_form_sheet_layout
       - get_form_catalogue_table_ids
       - print.form_model
       - print.form_model_check
@@ -22,7 +22,7 @@ reference:
     contents: [catalogue_configuration-class, catalogue_source-class, lookup_index-class, mapping_configuration-class, prepared_catalogue_mapping-class]
   - title: Catalogue configuration and retrieval
     contents: [read_catalogues_configuration_schema, read_catalogues_sources_schema, read_catalogues_configuration,
-      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration,
+      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration, write_catalogue_snapshot,
       create_catalogue_source, print.catalogue_source, read_catalogue_manifest, load_catalogue_tables, prepare_form_catalogue_lookups]
   - title: Lookups
     contents: [resolve_form_catalogue_lookups, build_lookup_index, find_matching_row_indices]
@@ -31,7 +31,7 @@ reference:
 articles:
   - title: Guides
     navbar: Guides
-    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, references, remote-catalogues, mapping, resources]
+    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, catalogues, remote-catalogues, mapping, resources]
 navbar:
   structure:
     left: [intro, reference, articles, news, coverage, community]
@@ -48,8 +48,8 @@ navbar:
           href: articles/model-specification.html
         - text: Distributing models in a downstream package
           href: articles/downstream-packages.html
-        - text: Work with reference catalogues
-          href: articles/references.html
+        - text: Work with catalogues
+          href: articles/catalogues.html
         - text: Use remote catalogue sources
           href: articles/remote-catalogues.html
         - text: Catalogue mapping contract
