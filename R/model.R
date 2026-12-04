@@ -48,7 +48,7 @@ compute_file_sha256 <- function(path) {
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Inspect the model identity and declared reference catalogues.
+#' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
 read_form_model <- function(path, package = NULL) {
@@ -223,8 +223,7 @@ form_value_matches_type <- function(x, type) {
 
 #' Get the complete definition
 #' @param model A checked `form_model` from [`read_form_model()`][form.model::read_form_model] or [`as_form_model()`][form.model::as_form_model].
-#' @return An ordinary model definition with `form`, `sheets`, and
-#'   `references` containing named catalogues and their declared tables.
+#' @return An ordinary definition with `schema_version`, `form` and `sheets`.
 #' @details Accessors preserve declaration order and do not revalidate models.
 #'   Treat checked models as read-only. Invalid model arguments raise `model_form_error`.
 #' @examples
@@ -246,7 +245,7 @@ form_definition <- function(model) {
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Inspect the model identity and declared reference catalogues.
+#' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
 get_form_metadata <- function(model) {
@@ -359,17 +358,33 @@ get_form_field <- function(model, id) {
   fields[[id]]
 }
 
-#' Get declared reference catalogues and tables
+#' Get catalogue table IDs used by a form model
 #' @inheritParams form_definition
-#' @return A named list of catalogue names and their declared table identifiers.
-#'   Reference data is not loaded.
+#' @return A list named by catalogue. Each entry is an unnamed list of unique
+#'   table IDs used by the model's field bindings. Names and IDs are sorted.
+#'   Models without bindings return an empty list.
+#' @details The table IDs come from each field's `reference` property.
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the catalogue and table requirements.
 #' get_form_catalogue_table_ids(model_definition)
 #' @export
-get_form_catalogue_table_ids <- function(model) form_definition(model)$references
+get_form_catalogue_table_ids <- function(model) {
+  tables <- list()
+  for (sheet in form_definition(model)$sheets) {
+    for (field in sheet$fields) {
+      binding <- field$reference
+      if (is.null(binding)) next
+      catalogue <- binding$catalogue
+      tables[[catalogue]] <- c(tables[[catalogue]], binding$table)
+    }
+  }
+  if (!length(tables)) return(tables)
+  lapply(tables[sort(names(tables), method = "radix")], function(ids) {
+    as.list(sort(unique(ids), method = "radix"))
+  })
+}
 
 # Print methods --------------------------------------------------------------
 

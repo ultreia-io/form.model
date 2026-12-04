@@ -4,9 +4,6 @@ schema_version: "1.0.0"
 form:
   id: site_inspection
   version: "1.0"
-references:
-  code_lists: [sites]
-  registries: [contacts]
 sheets:
   # For fixed cells, declare the sheet extent and each field's A1 address.
   Cover:

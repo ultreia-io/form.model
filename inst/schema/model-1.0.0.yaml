@@ -172,23 +172,11 @@ definitions:
     values:
       ref: sheet
     min_items: 1
-  reference_ids:
-    type: sequence
-    items:
-      ref: id
-    min_items: 0
-  references:
-    type: mapping
-    key_pattern: ^[A-Za-z][A-Za-z0-9_.-]*$
-    values:
-      ref: reference_ids
-    min_items: 0
   model:
     type: mapping
     required:
     - schema_version
     - form
-    - references
     - sheets
     properties:
       schema_version:
@@ -197,7 +185,5 @@ definitions:
         - 1.0.0
       form:
         ref: form
-      references:
-        ref: references
       sheets:
         ref: sheets

@@ -33,8 +33,7 @@ check_model_string_argument <- function(x, name) {
 check_form_model_argument <- function(model) {
   required <- c("schema_version", "form", "sheets")
   if (!inherits(model, "form_model") || !is.list(model) ||
-      !all(required %in% names(model)) ||
-      !"references" %in% names(model)) {
+      !all(required %in% names(model))) {
     abort_model("<argument>", "model", "expected a form_model; use as_form_model()")
   }
 }
@@ -213,16 +212,10 @@ plain <- function(x) all(names(attributes(x)) %in% "names")
 #' Collect model consistency diagnostics
 #' @param d Definition that has passed schema checking.
 #' @param add Callback receiving `(path, message)`.
-#' @return Diagnostics for references, constraints, dependencies and layouts,
+#' @return Diagnostics for constraints, dependencies and layouts,
 #'   passed to `add`.
 #' @keywords internal
 semantic_check <- function(d, add) {
-  for (catalogue in names(d$references)) {
-    tables <- unlist(d$references[[catalogue]], use.names = FALSE)
-    for (i in which(duplicated(tables)))
-      add(paste0("$.references.", catalogue, "[", i, "]"),
-          paste0("duplicate reference table: ", tables[[i]]))
-  }
   sheet_names <- names(d$sheets)
   if (anyDuplicated(tolower(sheet_names))) add("$.sheets", "duplicate workbook sheet names (case insensitive)")
   for (sheet_index in seq_along(d$sheets)) {
@@ -345,14 +338,6 @@ semantic_check <- function(d, add) {
           TRUE
         }, error = function(e) FALSE)
         if (!pattern_ok) add(paste0(field_path, ".pattern"), "invalid PCRE regular expression")
-      }
-      use <- constraints$reference
-      if (!is.null(use)) {
-        path <- paste0(field_path, ".reference")
-        if (!use$catalogue %in% names(d$references))
-          add(paste0(path, ".catalogue"), paste0("unknown reference catalogue: ", use$catalogue))
-        else if (!use$table %in% unlist(d$references[[use$catalogue]], use.names = FALSE))
-          add(paste0(path, ".table"), paste0("unknown reference table: ", use$table))
       }
       dependency <- field$required_field
       if (!is.null(dependency)) {

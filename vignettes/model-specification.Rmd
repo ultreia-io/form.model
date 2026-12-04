@@ -48,20 +48,13 @@ The condition still permits a unit when length is empty.
 
 Catalogue bindings default to error severity. Use `severity: warning` for a warning.
 
-Declare tables under freely named catalogues:
-
-```yaml
-references:
-  people: [contacts]
-```
-
-Bind the field to a table and lookup:
+The field binding names its catalogue, table and lookup.
 
 ```yaml
 contact_email: {location: C4, type: email, reference: {catalogue: people, table: contacts, lookup: email, severity: warning}}
 ```
 
-Catalogue names have no built-in meaning. Matching settings and reference data belong outside the model.
+Catalogue names have no built-in meaning. `get_form_catalogue_table_ids()` derives the table IDs from the field bindings. When preparing lookups, `form.model` checks those bindings against the catalogue configuration, which defines the tables and their matching settings.
 
 See `?get_form_fields` for the effective field properties returned by accessors.
 

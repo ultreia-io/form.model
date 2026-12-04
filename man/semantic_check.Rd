@@ -12,7 +12,7 @@ semantic_check(d, add)
 \item{add}{Callback receiving \verb{(path, message)}.}
 }
 \value{
-Diagnostics for references, constraints, dependencies and layouts,
+Diagnostics for constraints, dependencies and layouts,
 passed to \code{add}.
 }
 \description{

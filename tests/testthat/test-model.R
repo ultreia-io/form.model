@@ -6,7 +6,8 @@ test_that("installed resources and ordered accessors work independently of cwd",
   expect_identical(names(get_form_fields(m, "Metadata")),
                    c("Metadata.submission", "Metadata.date", "Metadata.contact_email", "Metadata.comment"))
   expect_identical(names(get_form_sheets(m)), c("Metadata", "Observations", "Samples", "Measurements", "Equipment", "Notes"))
-  expect_identical(unlist(get_form_catalogue_table_ids(m)$code_lists, use.names = FALSE), c("observers", "stations"))
+  expect_identical(get_form_catalogue_table_ids(m),
+                   list(code_lists = list("observers", "stations"), registries = list("contacts")))
   expect_identical(get_form_sheet_layout(m, "Observations")$start_row, 6L)
   expect_identical(get_form_field(m, "Observations.unit")$enum, list("cm", "m"))
   expect_identical(get_form_field(m, "Observations.station")$reference$severity, "error")

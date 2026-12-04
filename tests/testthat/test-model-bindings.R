@@ -37,6 +37,7 @@ test_that("forms without references need no catalogue retrieval", {
   catalogue_configuration <- read_survey_catalogues()
   local_mocked_bindings(load_catalogue_tables = function(...) stop("Unexpected retrieval"))
   prepared_references <- prepare_form_catalogue_lookups(form_model, catalogue_configuration)
+  expect_identical(get_form_catalogue_table_ids(form_model), list())
   expect_length(prepared_references$references, 0L)
   expect_identical(form.model::form_definition(prepared_references$model), form_definition)
   expect_null(attr(form_model, "reference_lookups"))
@@ -61,4 +62,15 @@ test_that("model references reuse loaded catalogue tables and reject incomplete 
   catalogues$code_lists$data$observers <- NULL
   expect_error(prepare_form_catalogue_lookups(form_model, configuration, offline = TRUE, catalogues = catalogues),
     "Missing loaded tables in code_lists: observers", fixed = TRUE)
+})
+
+test_that("table requirements are grouped by catalogue and deduplicated across lookups", {
+  definition <- form_definition(example_model())
+  definition$sheets$Metadata$fields$comment$reference <- list(
+    catalogue = "code_lists", table = "stations", lookup = "label")
+  definition$sheets$Observations$fields$count$reference <- list(
+    catalogue = "registries", table = "stations", lookup = "id")
+  model <- as_form_model(definition)
+  expect_identical(get_form_catalogue_table_ids(model),
+    list(code_lists = list("observers", "stations"), registries = list("contacts", "stations")))
 })

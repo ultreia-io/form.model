@@ -74,7 +74,7 @@ A `form_model` is the checked definition itself, with an S3 class:
 names(model_definition)
 ```
 
-It directly contains the form identity, versions, reference declarations, and sheets.
+It contains the schema version, form identity and sheets. Fields can declare catalogue bindings.
 
 Sheets use worksheet names, and their fields use local field names:
 
@@ -108,10 +108,10 @@ check_form_model(form_definition(model_definition))
 ## Diagnose a definition
 
 ```{r}
-# Copy the definition for an invalid-reference example.
+# Copy the definition for an example of a malformed catalogue binding.
 invalid_definition <- form_definition(model_definition)
-# Point the station binding at an undeclared table.
-invalid_definition$sheets$Observations$fields$station$reference$table <- "missing"
+# Remove the required lookup name from the station binding.
+invalid_definition$sheets$Observations$fields$station$reference$lookup <- NULL
 
 # Check the changed definition without throwing an error.
 definition_check <- check_form_model(invalid_definition, resource = "my-definition.yaml")

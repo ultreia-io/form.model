@@ -25,13 +25,13 @@ test_that("schema rejects missing, unsupported and mistyped properties", {
   expect_bad(d, ".location", "pattern")
 })
 
-test_that("mapping keys and code-list requirements are linked", {
-  d <- definition(); d$references$code_lists <- c(d$references$code_lists, d$references$code_lists[1])
-  expect_bad(d, "$.references.code_lists", "duplicate reference table")
+test_that("model consistency is checked without a top-level catalogue declaration", {
+  d <- definition(); d$references <- list()
+  expect_bad(d, "$.references", "unsupported property")
   d <- definition(); names(d$sheets)[2] <- "metadata"
   expect_bad(d, "$.sheets", "duplicate workbook")
   d <- definition(); d$sheets[[2]]$fields[[1]]$reference <- list(catalogue = "code_lists", table = "absent", lookup = "code")
-  expect_bad(d, ".reference", "unknown reference table")
+  expect_true(check_form_model(d)$valid)
   d <- definition(); d$sheets[[2]]$fields[[2]]$reference <- list(catalogue = "code_lists", table = "stations", lookup = "code")
   expect_true(check_form_model(d)$valid)
   d <- definition(); d$sheets[[2]]$fields[[4]]$required_field <- "absent"
@@ -111,8 +111,8 @@ test_that("compact constraints reject invalid declarations", {
     d <- definition(); d$sheets$Observations$fields$station$reference <- code_list
     expect_false(check_form_model(d)$valid)
   }
-  d <- definition(); d$sheets$Observations$fields$station$reference <- list(catalogue = "code_lists", table = "missing", lookup = "code")
-  expect_bad(d, ".reference.table", "unknown reference table")
+  d <- definition(); d$sheets$Observations$fields$station$reference <- list(catalogue = "code_lists", table = "stations")
+  expect_bad(d, ".reference.lookup", "missing required property")
 })
 
 test_that("locations are single uppercase A1 addresses", {

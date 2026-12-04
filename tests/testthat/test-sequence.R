@@ -1,6 +1,6 @@
 test_that("sequence declarations require valid table grouping and integer starts", {
   d <- list(schema_version = "1.0.0", form = list(id = "sequence", version = "1"),
-    references = list(), sheets = list(Items = list(layout = list(kind = "table", start_row = 1L),
+    sheets = list(Items = list(layout = list(kind = "table", start_row = 1L),
       fields = list(group = list(type = "string"), item = list(type = "string",
         sequence = list(start = 1L, group_by = list("group")))))))
   expect_true(check_form_model(d)$valid)
