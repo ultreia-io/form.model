@@ -64,14 +64,14 @@ See `?get_form_fields` for the effective field properties returned by accessors.
 
 Each sheet has a `layout`, an optional `primary_key`, and `fields`, keyed by local field name.
 
-- `kind: cells`: requires `column_count`. Each field needs a unique uppercase A1 `location`, such as `E3`.
+- `kind: cells`: each field needs a unique uppercase A1 `location`, such as `E3`. The last declared row and column give the extent of the field addresses.
 - `kind: table`: requires `start_row`. Field order defines columns; omit field `location` and layout `column_count`.
 
 Table column counts are derived from the fields. An explicit `column_count` must match that count.
 
 Rows before `start_row` are preamble.
 
-An optional `row_count` declares the exact physical row count. Fixed locations must fit declared dimensions.
+Table layouts can declare an exact `row_count`. For a fixed-cell layout, both dimensions are derived from the field addresses.
 
 Coordinates are one-based. An empty sheet can declare `fields: {}`; an empty table derives a column count of zero.
 

@@ -26,7 +26,7 @@ These terms describe form models, catalogues and catalogue mappings.
 | Sheet  | A worksheet within a form, containing fixed cells or repeated records.               |
 | Field  | A named item of data with a declared type and a position in the form.                |
 | Record | One row of related field values in a sheet with a table layout.                      |
-| Layout | The arrangement of fields in fixed cells or table columns, with declared dimensions. |
+| Layout | The arrangement of fields at fixed cell addresses or in ordered table columns. |
 
 ### Validation declarations
 

@@ -20,7 +20,6 @@ resources_version <- read.dcf(file.path(resources_directory, "DESCRIPTION"), fie
 resources_descriptions <- c(
   "model-1.0.0.yaml" = "Form model schema.",
   "form.yaml" = "Survey form model.",
-  "form.example.yaml" = "Template with workbook layouts, field types and constraints.",
   "form.xlsx" = "Populated survey form.",
   "form-empty.xlsx" = "Empty survey form.",
   "catalogues-configuration-1.0.0.yaml" = "Catalogue tables and lookup settings schema.",
