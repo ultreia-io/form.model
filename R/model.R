@@ -257,6 +257,8 @@ get_form_metadata <- function(model) {
 #' @inheritParams form_definition
 #' @return Sheets in declaration order, named by worksheet, each with `fields` and `layout`.
 #' @details Table layouts include `column_count` derived from the ordered fields.
+#'   Fixed-cell layouts report `row_count` and `column_count` from the last
+#'   declared row and column. An empty fixed-cell layout has zero for both.
 #'   An optional `primary_key` preserves the declared sequence of local field names.
 #'   Key components must be filled and their combination must identify one row;
 #'   this package checks the declaration, not submitted values.
@@ -275,8 +277,13 @@ get_form_metadata <- function(model) {
 get_form_sheets <- function(model) {
   sheets <- form_definition(model)$sheets
   for (name in names(sheets)) {
+    fields <- sheets[[name]]$fields
     if (sheets[[name]]$layout$kind == "table") {
-      sheets[[name]]$layout$column_count <- length(sheets[[name]]$fields)
+      sheets[[name]]$layout$column_count <- length(fields)
+    } else {
+      positions <- lapply(fields, function(field) cell_coordinates(field$location))
+      sheets[[name]]$layout$row_count <- as.integer(max(c(0, vapply(positions, `[[`, numeric(1), "row"))))
+      sheets[[name]]$layout$column_count <- as.integer(max(c(0, vapply(positions, `[[`, numeric(1), "column"))))
     }
     parent <- sheets[[name]]$parent_key
     if (!is.null(parent) && is.null(parent$fields)) {
@@ -289,8 +296,9 @@ get_form_sheets <- function(model) {
 #' Get a sheet layout
 #' @inheritParams form_definition
 #' @param id Exact worksheet name.
-#' @return The effective layout (`cells` or `table`), with table `column_count`
-#'   derived from the fields. Unknown sheets raise `model_form_error`.
+#' @return The effective layout (`cells` or `table`), with dimensions derived
+#'   from the fields as in [get_form_sheets()]. Unknown sheets raise
+#'   `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
