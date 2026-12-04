@@ -44,6 +44,30 @@ test_that("lookup settings validate their collections and field types", {
   expect_error(read_catalogues_configuration(configuration_yaml(invalid)), "unsupported value")
 })
 
+test_that("lookup shorthand and partial settings expand to the effective policies", {
+  configuration <- list(schema_version = "1.0.0", catalogues = list(example = list(tables = list(
+    countries = "code",
+    people = list(id = list(), full_name = list(matching = "name"),
+                  identifier = list(ignore_case = FALSE)),
+    legacy = list(code = list(matching = "exact", ignore_case = TRUE))
+  ))))
+  defaults <- list(matching = "exact", ignore_case = TRUE)
+  tables <- read_catalogues_configuration(configuration_yaml(configuration))$catalogues$example$tables
+  expect_identical(tables, list(
+    countries = list(code = defaults),
+    people = list(id = defaults, full_name = list(matching = "name", ignore_case = TRUE),
+                  identifier = list(matching = "exact", ignore_case = FALSE)),
+    legacy = list(code = defaults)
+  ))
+
+  configuration$catalogues$example$tables$countries <- ""
+  expect_error(read_catalogues_configuration(configuration_yaml(configuration)),
+               "countries: must not be empty", fixed = TRUE)
+  configuration$catalogues$example$tables$countries <- list("code", "name")
+  expect_error(read_catalogues_configuration(configuration_yaml(configuration)),
+               "countries: expected a mapping", fixed = TRUE)
+})
+
 test_that("source settings require a URL and positive connection limits", {
   sources <- list(schema_version = "1.0.0", catalogues = list(code_lists = list(url = "")))
   expect_error(read_survey_catalogues(configuration_yaml(sources)), "url: must not be empty", fixed = TRUE)
@@ -137,6 +161,10 @@ test_that("snapshot settings freeze lookups and use only portable local sources"
   paths <- write_catalogues_snapshot_configuration(configuration, directory)
   expect_named(paths, c("configuration", "sources"))
   expect_true(all(file.exists(paths)))
+  saved <- yaml::read_yaml(paths[["configuration"]])$catalogues
+  expect_identical(saved$registries$tables$contacts$email, list(matching = "exact", ignore_case = TRUE))
+  expect_identical(saved$registries$tables$contacts$name, list(matching = "name", ignore_case = TRUE))
+  expect_identical(saved$code_lists$tables$stations$code, list(matching = "exact", ignore_case = FALSE))
   expect_identical(yaml::read_yaml(paths[["sources"]])$catalogues$registries, list(url = "registries"))
   moved <- file.path(parent, "moved")
   expect_true(file.rename(directory, moved))

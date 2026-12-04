@@ -16,8 +16,8 @@ test_that("rebound and unchanged input reuse the configured catalogue matching",
   fixture <- mapping_test_fixture()
   prepared <- prepare_catalogue_mapping(mapping_test_read(fixture), fixture$configurations, targets = "observers")
   rebound <- map_catalogue_values(prepared, "observers",
-    c("former-alice", "PERSON-BOB"), source_lookup = "id")
-  expect_identical(rebound$target_value, c("ALICE", "BOB"))
+    c("former-alice", "person-bob", "PERSON-BOB"), source_lookup = "id")
+  expect_identical(rebound$target_value, c("ALICE", "BOB", NA_character_))
   expect_identical(rebound$correspondence_values[[1L]], "Example Alice")
   direct <- map_catalogue_values(prepared, "observers",
     c("Example, Alice", "  example-bob  ", "Alic Example"), source_lookup = "name")
