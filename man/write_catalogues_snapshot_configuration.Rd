@@ -18,6 +18,7 @@ The two YAML paths, invisibly.
 Write catalogue settings for a local snapshot
 }
 \details{
-Local sources are written relative to the snapshot directory.
-Source URLs, caches and credentials from the incoming configuration are discarded.
+Lookup settings are saved with their effective values. Local sources
+are written relative to the snapshot directory. Source URLs, caches and
+credentials from the incoming configuration are discarded.
 }

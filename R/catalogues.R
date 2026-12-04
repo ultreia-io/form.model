@@ -91,7 +91,12 @@ read_catalogues_sources_schema <- function(version = "1.0.0") {
 #' @param prompt Request missing passwords through a secure prompt? Defaults to FALSE.
 #' @return A [catalogue_configuration-class] object. Catalogue tables are retrieved
 #'   separately. Without a sources file, the object contains only lookup settings.
-#' @details Use `!env VARIABLE` to supply environment values in the sources file.
+#' @details A table can name a single lookup column directly, such as
+#'   `stations: code`. A mapping of column names supports overrides and multiple
+#'   lookups. Each lookup defaults to `matching: exact` and `ignore_case: true`.
+#'   The returned configuration contains the effective settings for each lookup.
+#'
+#'   Use `!env VARIABLE` to supply environment values in the sources file.
 #'   With `prompt = TRUE`, askpass can request a missing password. Keep the
 #'   returned credentials in memory. An omitted cache uses a temporary path.
 #' @examples
@@ -105,8 +110,7 @@ read_catalogues_configuration <- function(path, sources_path = NULL, prompt = FA
   require_nonempty_string(path, "path")
   if (!is.logical(prompt) || length(prompt) != 1L || is.na(prompt))
     stop("prompt must be TRUE or FALSE.", call. = FALSE)
-  configuration <- read_catalogue_yaml(path)
-  check_catalogue_yaml(configuration, read_catalogues_configuration_schema())
+  configuration <- normalize_catalogues_configuration(read_catalogue_yaml(path))
   if (!is.null(sources_path)) {
     require_nonempty_string(sources_path, "sources_path")
     sources <- read_catalogue_yaml(sources_path)
@@ -154,8 +158,9 @@ read_catalogues_snapshot_configuration <- function(directory) {
 #' @param configuration Catalogue configuration containing the saved tables and lookups.
 #' @param directory Existing snapshot directory with a local subdirectory per catalogue.
 #' @return The two YAML paths, invisibly.
-#' @details Local sources are written relative to the snapshot directory.
-#'   Source URLs, caches and credentials from the incoming configuration are discarded.
+#' @details Lookup settings are saved with their effective values. Local sources
+#'   are written relative to the snapshot directory. Source URLs, caches and
+#'   credentials from the incoming configuration are discarded.
 #' @export
 write_catalogues_snapshot_configuration <- function(configuration, directory) {
   require_nonempty_string(directory, "directory")
@@ -164,7 +169,7 @@ write_catalogues_snapshot_configuration <- function(configuration, directory) {
     catalogue$source <- NULL
     catalogue
   })
-  check_catalogue_yaml(configuration, read_catalogues_configuration_schema())
+  configuration <- normalize_catalogues_configuration(configuration)
   groups <- names(configuration$catalogues)
   if (any(groups %in% c(".", "..") | grepl("[/\\\\:]", groups)))
     stop("Snapshot catalogue names must be directory names.", call. = FALSE)

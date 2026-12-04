@@ -22,6 +22,11 @@ separately. Without a sources file, the object contains only lookup settings.
 Read catalogue lookup settings and their sources
 }
 \details{
+A table can name a single lookup column directly, such as
+\code{stations: code}. A mapping of column names supports overrides and multiple
+lookups. Each lookup defaults to \code{matching: exact} and \code{ignore_case: true}.
+The returned configuration contains the effective settings for each lookup.
+
 Use \verb{!env VARIABLE} to supply environment values in the sources file.
 With \code{prompt = TRUE}, askpass can request a missing password. Keep the
 returned credentials in memory. An omitted cache uses a temporary path.
