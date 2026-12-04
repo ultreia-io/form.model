@@ -26,13 +26,12 @@ definitions:
         min_items: 1
         values:
           type: mapping
+          shorthand: {type: string, min_length: 1}
           min_items: 1
           values: {ref: lookup}
-  # Both settings are explicit in YAML; name matching adds a normalized-name fallback.
-  # Catalogue aliases are supplied by catalogue data, not by these lookup settings.
+  # Name matching adds a normalized-name fallback.
   lookup:
     type: mapping
-    required: [matching, ignore_case]
     properties:
-      matching: {type: string, enum: [exact, name]}
-      ignore_case: {type: boolean}
+      matching: {type: string, enum: [exact, name], default: exact}
+      ignore_case: {type: boolean, default: true}
