@@ -56,6 +56,8 @@ reference_preparation <- prepare_form_catalogue_lookups(
 names(reference_preparation$references)
 ```
 
+The lookup configuration uses `matching: exact` and `ignore_case: true` by default. Write a single column name after a table ID when that lookup uses both defaults. For multiple lookup columns, use a mapping and write only the overrides. For example, `email: {}` applies both defaults and `name: {matching: name}` enables name matching while still ignoring case.
+
 Aliases belong to their catalogue and use its authentication, checksums and cache.
 The catalogue row uses ID `_aliases_` and domain `catalogue`.
 Its path is `catalogue_aliases.csv`, relative to its catalogue source directory.
