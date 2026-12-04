@@ -168,11 +168,11 @@ map_catalogue_values(prepared_catalogue_mapping, "observers", "A. Example", sour
 
 ### Catalogue lookups retain their configured case handling
 
-The source ID lookup ignores case, so `PERSON-BOB` resolves to observer `BOB`.
+The source observer ID lookup is case-sensitive (`ignore_case: false`). The ID `person-bob` resolves to `BOB`. Searching for `PERSON-BOB` returns `missing_source_record`.
 
-```{r mapping-ignore-case}
-# Resolve the uppercase ID using the source lookup's ignore_case setting.
-map_catalogue_values(prepared_catalogue_mapping, "observers", "PERSON-BOB", source_lookup = "id")[, 1:4]
+```{r mapping-observer-id-case}
+map_catalogue_values(prepared_catalogue_mapping, "observers",
+  c("person-bob", "PERSON-BOB"), source_lookup = "id")[, 1:4]
 ```
 
 ### Normalized names work after rebound

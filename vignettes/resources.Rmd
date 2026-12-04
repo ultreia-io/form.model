@@ -125,12 +125,16 @@ YAML expressions are never evaluated. Use the package readers to validate these 
 
 | File | Declares |
 |------|----------|
-| `catalogues-configuration.yaml` | Each catalogue's optional label, table IDs and lookup columns. Each lookup sets `matching` and `ignore_case`. |
+| `catalogues-configuration.yaml` | Each catalogue's optional label, table IDs and lookup columns. A lookup can override `matching` or `ignore_case`. |
 | `catalogues-sources.yaml` | Each catalogue's required `url` and optional cache, connection limits and authentication. |
 
 Both files declare `schema_version: "1.0.0"`. Their catalogue names connect the lookup definitions to the source settings. Use `read_catalogues_configuration()` to read and validate the files before retrieving any catalogue data. Every catalogue source contains `catalogue.yaml`, `catalogue.csv` and the files listed in its inventory.
 
-A snapshot uses the same schemas. It saves the lookup settings in `catalogues-configuration-snapshot.yaml` and the relative paths to the saved catalogues in `catalogues-sources-snapshot.yaml`.
+### Lookup defaults
+
+A lookup uses `matching: exact` and `ignore_case: true` by default. A single column can use the shorthand `regions: code`. When a table lists several lookups, use `{}` for a column that takes both defaults. A mapping such as `{ignore_case: false}` changes only the specified setting.
+
+A snapshot uses the same schemas. It explicitly saves each lookup’s effective settings in `catalogues-configuration-snapshot.yaml` and the relative paths to the saved catalogues in `catalogues-sources-snapshot.yaml`.
 
 ### Optional source settings
 
