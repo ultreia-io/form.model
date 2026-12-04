@@ -20,6 +20,8 @@ Table layouts include \code{column_count} derived from the ordered fields.
 An optional \code{primary_key} preserves the declared sequence of local field names.
 Key components must be filled and their combination must identify one row;
 this package checks the declaration, not submitted values.
+A \code{parent_key} without \code{fields} uses the parent sheet's primary key field
+names, in the same order.
 \code{unique_key} preserves an ordered key whose complete values must be unique.
 \code{at_least_one} preserves selected fields and optional severity (default error);
 populated rows must supply at least one selected value.

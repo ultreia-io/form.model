@@ -260,6 +260,8 @@ get_form_metadata <- function(model) {
 #'   An optional `primary_key` preserves the declared sequence of local field names.
 #'   Key components must be filled and their combination must identify one row;
 #'   this package checks the declaration, not submitted values.
+#'   A `parent_key` without `fields` uses the parent sheet's primary key field
+#'   names, in the same order.
 #'   `unique_key` preserves an ordered key whose complete values must be unique.
 #'   `at_least_one` preserves selected fields and optional severity (default error);
 #'   populated rows must supply at least one selected value.
@@ -275,6 +277,10 @@ get_form_sheets <- function(model) {
   for (name in names(sheets)) {
     if (sheets[[name]]$layout$kind == "table") {
       sheets[[name]]$layout$column_count <- length(sheets[[name]]$fields)
+    }
+    parent <- sheets[[name]]$parent_key
+    if (!is.null(parent) && is.null(parent$fields)) {
+      sheets[[name]]$parent_key$fields <- sheets[[parent$sheet]]$primary_key
     }
   }
   sheets
