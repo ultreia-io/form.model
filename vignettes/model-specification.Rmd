@@ -95,6 +95,22 @@ Omit `primary_key` when no key is defined. Fixed-cell sheets cannot declare a pr
 
 This package checks key definitions. Checking submitted key values belongs to the validation package.
 
+## Parent keys
+
+Use `parent_key` to link a row to the primary key of an earlier table worksheet.
+
+```yaml
+parent_key: {sheet: Observations}
+```
+
+When `fields` is omitted, the parent worksheet’s primary key supplies the child field names in the same order. Each field must exist in the child worksheet and have the same type as its parent counterpart.
+
+If the child uses different names, give the child names in the order of the parent’s primary key. For example, with a parent primary key of `[station, observation_id]`, use the following declaration when the child names are `site` and `observation`.
+
+```yaml
+parent_key: {sheet: Observations, fields: [site, observation]}
+```
+
 ## Optional composite keys and row completeness
 
 Table sheets can declare these independent constraints:
