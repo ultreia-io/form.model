@@ -26,6 +26,6 @@ are unsupported. The source path is not stored in the model.
 \examples{
 # Load the bundled survey model.
 model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-# Inspect the model identity and declared reference catalogues.
+# Inspect the model identity and schema version.
 get_form_metadata(model_definition)
 }
