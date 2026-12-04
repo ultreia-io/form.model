@@ -134,3 +134,35 @@ test_that("required_field remains one name in declarations and accessors", {
   expect_identical(form_definition(m)$sheets$Observations$fields$unit$required_field, "length")
   expect_identical(get_form_field(m, "Observations.unit")$required_field, "length")
 })
+
+test_that("parent keys use the parent's ordered primary key when child fields are omitted", {
+  original <- example_model()
+  d <- form_definition(original)
+  d$sheets$Notes$parent_key$fields <- NULL
+  implicit <- as_form_model(d)
+  expect_identical(get_form_sheets(implicit)$Notes$parent_key,
+                   get_form_sheets(original)$Notes$parent_key)
+  expect_identical(get_form_sheets(implicit)$Notes$parent_key$fields, list("station", "observation_id"))
+  expect_identical(form_definition(implicit)$sheets$Notes$parent_key, list(sheet = "Observations"))
+
+  names(d$sheets$Notes$fields)[1L] <- "site"
+  d$sheets$Notes$unique_key[[1L]] <- "site"
+  expect_bad(d, "$.sheets.Notes.parent_key", "unknown child field: station")
+  d$sheets$Notes$parent_key$fields <- list("site", "observation_id")
+  explicit <- as_form_model(d)
+  expect_identical(get_form_sheets(explicit)$Notes$parent_key$fields, list("site", "observation_id"))
+})
+
+test_that("inferred parent keys require a declared parent key and compatible child fields", {
+  d <- form_definition(example_model())
+  d$sheets$Notes$parent_key$fields <- NULL
+  changed <- d
+  changed$sheets$Notes$parent_key$sheet <- "Missing"
+  expect_bad(changed, "$.sheets.Notes.parent_key", "unknown parent sheet")
+  changed <- d
+  changed$sheets$Observations$primary_key <- NULL
+  expect_bad(changed, "$.sheets.Notes.parent_key", "parent sheet must declare a primary key")
+  changed <- d
+  changed$sheets$Notes$fields$observation_id$type <- "integer"
+  expect_bad(changed, "$.sheets.Notes.parent_key", "same types as the parent primary key")
+})
