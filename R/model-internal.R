@@ -262,7 +262,9 @@ semantic_check <- function(d, add) {
     if (!is.null(sheet$parent_key)) {
       parent <- sheet$parent_key
       path <- paste0("$.sheets.", sheet_name, ".parent_key")
-      child_key <- unlist(parent$fields, use.names = FALSE)
+      target <- d$sheets[[parent$sheet]]
+      child_fields <- if (is.null(parent$fields)) target$primary_key else parent$fields
+      child_key <- unlist(child_fields, use.names = FALSE)
       if (!table) add(path, "parent key requires a table layout")
       if (anyDuplicated(child_key)) add(path, "duplicate parent key fields")
       for (name in setdiff(child_key, field_names)) add(path, paste0("unknown child field: ", name))
@@ -271,7 +273,6 @@ semantic_check <- function(d, add) {
         add(path, paste0("unknown parent sheet: ", parent$sheet))
       } else {
         if (parent_index >= sheet_index) add(path, "parent sheet must precede child sheet")
-        target <- d$sheets[[parent$sheet]]
         target_key <- unlist(target$primary_key, use.names = FALSE)
         if (!length(target_key)) add(path, "parent sheet must declare a primary key")
         if (length(child_key) != length(target_key)) {
