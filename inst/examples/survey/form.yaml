@@ -3,9 +3,9 @@ form:
   id: survey
   version: '2026.2'
 sheets:
-  # Fixed cells with an exact physical sheet size.
+  # Fixed cells addressed by their Excel coordinates.
   Metadata:
-    layout: {kind: cells, column_count: 3, row_count: 5}
+    layout: {kind: cells}
     fields:
       submission: {mandatory: true, location: C2, type: string, pattern: '^[0-9]{3}$'}
       date: {mandatory: true, location: C3, type: date}
