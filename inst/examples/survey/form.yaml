@@ -2,12 +2,6 @@ schema_version: 1.0.0
 form:
   id: survey
   version: '2026.2'
-references:
-  code_lists:
-    - observers
-    - stations
-  registries:
-    - contacts
 sheets:
   # Fixed cells with an exact physical sheet size.
   Metadata:
