@@ -1,3 +1,10 @@
+# form.model 0.9.0
+
+* Derive required catalogue tables from field bindings. Remove the top-level `references` section from form models.
+* Infer parent key fields from the parent sheet’s primary key when `parent_key.fields` is omitted.
+* Derive fixed-cell worksheet dimensions from field addresses and expose the required dimensions through `get_minimum_sheet_dimensions()`.
+* Allow single-column catalogue shorthand and default to exact, case-insensitive matching. Snapshots save the effective lookup settings.
+
 # form.model 0.8.0
 
 * Separate catalogue definitions and sources into two YAML files. Save both in portable snapshots that preserve relative CSV paths and verify file checksums.
