@@ -123,7 +123,7 @@ definitions:
         ref: count
   parent_key:
     type: mapping
-    required: [sheet, fields]
+    required: [sheet]
     properties:
       sheet:
         ref: id
