@@ -312,6 +312,24 @@ get_form_sheet_layout <- function(model, id) {
   sheets[[id]]$layout
 }
 
+#' Get the minimum worksheet dimensions described by a model
+#' @inheritParams get_form_sheet_layout
+#' @return A list with `row_count` and `column_count`. For a fixed-cell sheet,
+#'   they are the highest declared row and column, or zero when it has no fields.
+#'   For a table, `column_count` is the number of fields and `row_count` is its
+#'   declared row count or `NULL` when omitted.
+#' @details These dimensions describe the declared layout. Unknown worksheets
+#'   raise a `model_form_error`.
+#' @seealso [get_form_sheet_layout()]
+#' @examples
+#' model <- read_form_model("examples/survey/form.yaml", "form.model")
+#' get_minimum_sheet_dimensions(model, "Metadata")
+#' @export
+get_minimum_sheet_dimensions <- function(model, id) {
+  layout <- get_form_sheet_layout(model, id)
+  list(row_count = layout$row_count, column_count = layout$column_count)
+}
+
 #' Get fields in declaration order
 #' @inheritParams form_definition
 #' @param sheet Exact worksheet name, or `NULL` for all sheets.
