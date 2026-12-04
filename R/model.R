@@ -48,7 +48,7 @@ compute_file_sha256 <- function(path) {
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Inspect the model identity and declared reference catalogues.
+#' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
 read_form_model <- function(path, package = NULL) {
@@ -223,8 +223,7 @@ form_value_matches_type <- function(x, type) {
 
 #' Get the complete definition
 #' @param model A checked `form_model` from [`read_form_model()`][form.model::read_form_model] or [`as_form_model()`][form.model::as_form_model].
-#' @return An ordinary model definition with `form`, `sheets`, and
-#'   `references` containing named catalogues and their declared tables.
+#' @return An ordinary definition with `schema_version`, `form` and `sheets`.
 #' @details Accessors preserve declaration order and do not revalidate models.
 #'   Treat checked models as read-only. Invalid model arguments raise `model_form_error`.
 #' @examples
@@ -246,7 +245,7 @@ form_definition <- function(model) {
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
-#' # Inspect the model identity and declared reference catalogues.
+#' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
 get_form_metadata <- function(model) {
@@ -258,9 +257,13 @@ get_form_metadata <- function(model) {
 #' @inheritParams form_definition
 #' @return Sheets in declaration order, named by worksheet, each with `fields` and `layout`.
 #' @details Table layouts include `column_count` derived from the ordered fields.
+#'   Fixed-cell layouts report `row_count` and `column_count` from the last
+#'   declared row and column. An empty fixed-cell layout has zero for both.
 #'   An optional `primary_key` preserves the declared sequence of local field names.
 #'   Key components must be filled and their combination must identify one row;
 #'   this package checks the declaration, not submitted values.
+#'   A `parent_key` without `fields` uses the parent sheet's primary key field
+#'   names, in the same order.
 #'   `unique_key` preserves an ordered key whose complete values must be unique.
 #'   `at_least_one` preserves selected fields and optional severity (default error);
 #'   populated rows must supply at least one selected value.
@@ -274,8 +277,17 @@ get_form_metadata <- function(model) {
 get_form_sheets <- function(model) {
   sheets <- form_definition(model)$sheets
   for (name in names(sheets)) {
+    fields <- sheets[[name]]$fields
     if (sheets[[name]]$layout$kind == "table") {
-      sheets[[name]]$layout$column_count <- length(sheets[[name]]$fields)
+      sheets[[name]]$layout$column_count <- length(fields)
+    } else {
+      positions <- lapply(fields, function(field) cell_coordinates(field$location))
+      sheets[[name]]$layout$row_count <- as.integer(max(c(0, vapply(positions, `[[`, numeric(1), "row"))))
+      sheets[[name]]$layout$column_count <- as.integer(max(c(0, vapply(positions, `[[`, numeric(1), "column"))))
+    }
+    parent <- sheets[[name]]$parent_key
+    if (!is.null(parent) && is.null(parent$fields)) {
+      sheets[[name]]$parent_key$fields <- sheets[[parent$sheet]]$primary_key
     }
   }
   sheets
@@ -284,8 +296,9 @@ get_form_sheets <- function(model) {
 #' Get a sheet layout
 #' @inheritParams form_definition
 #' @param id Exact worksheet name.
-#' @return The effective layout (`cells` or `table`), with table `column_count`
-#'   derived from the fields. Unknown sheets raise `model_form_error`.
+#' @return The effective layout (`cells` or `table`), with dimensions derived
+#'   from the fields as in [get_form_sheets()]. Unknown sheets raise
+#'   `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
@@ -297,6 +310,24 @@ get_form_sheet_layout <- function(model, id) {
   sheets <- get_form_sheets(model)
   if (!id %in% names(sheets)) abort_model("<model>", "sheets", paste0("unknown sheet: ", id))
   sheets[[id]]$layout
+}
+
+#' Get the minimum worksheet dimensions described by a model
+#' @inheritParams get_form_sheet_layout
+#' @return A list with `row_count` and `column_count`. For a fixed-cell sheet,
+#'   they are the highest declared row and column, or zero when it has no fields.
+#'   For a table, `column_count` is the number of fields and `row_count` is its
+#'   declared row count or `NULL` when omitted.
+#' @details These dimensions describe the declared layout. Unknown worksheets
+#'   raise a `model_form_error`.
+#' @seealso [get_form_sheet_layout()]
+#' @examples
+#' model <- read_form_model("examples/survey/form.yaml", "form.model")
+#' get_minimum_sheet_dimensions(model, "Metadata")
+#' @export
+get_minimum_sheet_dimensions <- function(model, id) {
+  layout <- get_form_sheet_layout(model, id)
+  list(row_count = layout$row_count, column_count = layout$column_count)
 }
 
 #' Get fields in declaration order
@@ -359,17 +390,33 @@ get_form_field <- function(model, id) {
   fields[[id]]
 }
 
-#' Get declared reference catalogues and tables
+#' Get catalogue table IDs used by a form model
 #' @inheritParams form_definition
-#' @return A named list of catalogue names and their declared table identifiers.
-#'   Reference data is not loaded.
+#' @return A list named by catalogue. Each entry is an unnamed list of unique
+#'   table IDs used by the model's field bindings. Names and IDs are sorted.
+#'   Models without bindings return an empty list.
+#' @details The table IDs come from each field's `reference` property.
 #' @examples
 #' # Load the bundled survey model.
 #' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
 #' # Inspect the catalogue and table requirements.
 #' get_form_catalogue_table_ids(model_definition)
 #' @export
-get_form_catalogue_table_ids <- function(model) form_definition(model)$references
+get_form_catalogue_table_ids <- function(model) {
+  tables <- list()
+  for (sheet in form_definition(model)$sheets) {
+    for (field in sheet$fields) {
+      binding <- field$reference
+      if (is.null(binding)) next
+      catalogue <- binding$catalogue
+      tables[[catalogue]] <- c(tables[[catalogue]], binding$table)
+    }
+  }
+  if (!length(tables)) return(tables)
+  lapply(tables[sort(names(tables), method = "radix")], function(ids) {
+    as.list(sort(unique(ids), method = "radix"))
+  })
+}
 
 # Print methods --------------------------------------------------------------
 

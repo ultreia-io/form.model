@@ -25,13 +25,13 @@ test_that("schema rejects missing, unsupported and mistyped properties", {
   expect_bad(d, ".location", "pattern")
 })
 
-test_that("mapping keys and code-list requirements are linked", {
-  d <- definition(); d$references$code_lists <- c(d$references$code_lists, d$references$code_lists[1])
-  expect_bad(d, "$.references.code_lists", "duplicate reference table")
+test_that("model consistency is checked without a top-level catalogue declaration", {
+  d <- definition(); d$references <- list()
+  expect_bad(d, "$.references", "unsupported property")
   d <- definition(); names(d$sheets)[2] <- "metadata"
   expect_bad(d, "$.sheets", "duplicate workbook")
   d <- definition(); d$sheets[[2]]$fields[[1]]$reference <- list(catalogue = "code_lists", table = "absent", lookup = "code")
-  expect_bad(d, ".reference", "unknown reference table")
+  expect_true(check_form_model(d)$valid)
   d <- definition(); d$sheets[[2]]$fields[[2]]$reference <- list(catalogue = "code_lists", table = "stations", lookup = "code")
   expect_true(check_form_model(d)$valid)
   d <- definition(); d$sheets[[2]]$fields[[4]]$required_field <- "absent"
@@ -71,14 +71,15 @@ test_that("declared constraints are coherent", {
 test_that("workbook layout locations and extents are checked", {
   changes <- list(
     list(c("sheets",2,"layout","start_row"), NULL, ".start_row", "requires start_row"),
-    list(c("sheets",1,"layout","column_count"), NULL, ".column_count", "requires column_count"),
-    list(c("sheets",1,"layout","start_row"), 1L, ".layout", "cannot have table"),
+    list(c("sheets",1,"layout","column_count"), 3L, ".column_count", "requires a table layout"),
+    list(c("sheets",1,"layout","row_count"), 5L, ".row_count", "requires a table layout"),
+    list(c("sheets",1,"layout","start_row"), 1L, ".start_row", "requires a table layout"),
     list(c("sheets",2,"layout","header_row"), 6L, ".header_row", "unsupported property"),
     list(c("sheets",2,"layout","row_count"), 1L, ".start_row", "sheet extent"),
     list(c("sheets",1,"fields",1,"location"), NULL, ".location", "requires a location"),
     list(c("sheets",1,"fields",1,"header"), "X", ".header", "unsupported property"),
-    list(c("sheets",1,"fields",1,"location"), "C100", ".location", "sheet extent"),
-    list(c("sheets",1,"fields",1,"location"), "CV2", ".location", "sheet extent"),
+    list(c("sheets",1,"fields",1,"location"), "C1048577", ".location", "Excel worksheet limits"),
+    list(c("sheets",1,"fields",1,"location"), "XFE2", ".location", "Excel worksheet limits"),
     list(c("sheets",1,"fields",2,"location"), "C2", ".location", "duplicate workbook location"),
     list(c("sheets",2,"fields",1,"location"), "A1", ".location", "declared order"),
     list(c("sheets",2,"fields",1,"column"), 1L, ".column", "unsupported property"),
@@ -111,8 +112,8 @@ test_that("compact constraints reject invalid declarations", {
     d <- definition(); d$sheets$Observations$fields$station$reference <- code_list
     expect_false(check_form_model(d)$valid)
   }
-  d <- definition(); d$sheets$Observations$fields$station$reference <- list(catalogue = "code_lists", table = "missing", lookup = "code")
-  expect_bad(d, ".reference.table", "unknown reference table")
+  d <- definition(); d$sheets$Observations$fields$station$reference <- list(catalogue = "code_lists", table = "stations")
+  expect_bad(d, ".reference.lookup", "missing required property")
 })
 
 test_that("locations are single uppercase A1 addresses", {
@@ -132,10 +133,17 @@ test_that("required_field accepts exactly one local field name", {
 })
 
 
-test_that("cell layouts may omit an exact row extent", {
+test_that("cell layouts derive both dimensions from their field addresses", {
   d <- definition()
-  d$sheets$Metadata$layout$row_count <- NULL
   d$sheets$Metadata$fields$comment$location <- "C25"
-  expect_true(check_form_model(d)$valid)
-  expect_equal(get_form_field(as_form_model(d), "Metadata.comment")$row, 25L)
+  d$sheets$Metadata$fields$submission$location <- "AA2"
+  model <- as_form_model(d)
+  expect_identical(form_definition(model)$sheets$Metadata$layout, list(kind = "cells"))
+  expect_identical(get_form_sheet_layout(model, "Metadata"),
+                   list(kind = "cells", row_count = 25L, column_count = 27L))
+  expect_equal(get_form_field(model, "Metadata.comment")$row, 25L)
+
+  d$sheets$Metadata$fields <- stats::setNames(list(), character())
+  expect_identical(get_form_sheet_layout(as_form_model(d), "Metadata"),
+                   list(kind = "cells", row_count = 0L, column_count = 0L))
 })

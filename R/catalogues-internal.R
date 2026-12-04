@@ -48,6 +48,9 @@ check_catalogue_yaml <- function(configuration, schema) {
   check <- function(value, node, path) {
     fail <- function(message) stop(path, ": ", message, call. = FALSE)
     while (!is.null(node$ref)) node <- schema$definitions[[node$ref]]
+    if (!is.null(node$shorthand) && is.character(value)) {
+      return(check(value, node$shorthand, path))
+    }
     if (inherits(value, "catalogue_environment_variable") && isTRUE(node$environment)) {
       variable <- unclass(value)
       if (!is.character(variable) || length(variable) != 1L || is.na(variable) ||
@@ -90,6 +93,24 @@ check_catalogue_yaml <- function(configuration, schema) {
     invisible(NULL)
   }
   check(configuration, schema$definitions[[root]], "$")
+}
+
+#' Validate and expand catalogue lookup settings
+#' @param configuration Parsed catalogue configuration.
+#' @return Configuration with named lookup columns and explicit matching settings.
+#' @keywords internal
+normalize_catalogues_configuration <- function(configuration) {
+  schema <- read_catalogues_configuration_schema()
+  check_catalogue_yaml(configuration, schema)
+  defaults <- lapply(schema$definitions$lookup$properties, `[[`, "default")
+  configuration$catalogues <- lapply(configuration$catalogues, function(catalogue) {
+    catalogue$tables <- lapply(catalogue$tables, function(table) {
+      if (is.character(table)) return(stats::setNames(list(defaults), table))
+      lapply(table, function(lookup) utils::modifyList(defaults, lookup))
+    })
+    catalogue
+  })
+  configuration
 }
 
 #' Parse catalogue YAML without evaluating code

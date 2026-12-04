@@ -2,7 +2,7 @@
 % Please edit documentation in R/model.R
 \name{get_form_catalogue_table_ids}
 \alias{get_form_catalogue_table_ids}
-\title{Get declared reference catalogues and tables}
+\title{Get catalogue table IDs used by a form model}
 \usage{
 get_form_catalogue_table_ids(model)
 }
@@ -10,11 +10,15 @@ get_form_catalogue_table_ids(model)
 \item{model}{A checked \code{form_model} from \code{\link[=read_form_model]{read_form_model()}} or \code{\link[=as_form_model]{as_form_model()}}.}
 }
 \value{
-A named list of catalogue names and their declared table identifiers.
-Reference data is not loaded.
+A list named by catalogue. Each entry is an unnamed list of unique
+table IDs used by the model's field bindings. Names and IDs are sorted.
+Models without bindings return an empty list.
 }
 \description{
-Get declared reference catalogues and tables
+Get catalogue table IDs used by a form model
+}
+\details{
+The table IDs come from each field's \code{reference} property.
 }
 \examples{
 # Load the bundled survey model.

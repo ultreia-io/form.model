@@ -1,17 +1,20 @@
 ## Check results
 
-`R CMD check --as-cran` for form.model 0.7.0 passed in these environments.
+`R CMD check --as-cran` for form.model 0.9.0 completed with 0 errors, 0 warnings and 1 note in each environment.
 
 * Local computer — Linux Mint 22.3, R 4.6.2.
 * GitHub Actions — Ubuntu, R 4.6.2.
-* GitHub Actions — Ubuntu, R-devel (2026-11-28, r91005).
+* GitHub Actions — Ubuntu, R-devel (2026-12-02, r91021).
 * GitHub Actions — macOS, R 4.6.2.
 * GitHub Actions — Windows, R 4.6.2 (UCRT).
 
-All checks reported 0 errors, 0 warnings and 0 notes.
+The CRAN incoming note reports that the previous CRAN update was four days earlier.
 
 ## Release summary
 
-This update brings the reference catalogue and mapping functionality from form.references into form.model. The new CRAN imports support HTTP catalogue retrieval (curl), SHA-256 verification (digest) and HTTP Basic authentication (base64enc).
+Changes since the last CRAN release (0.7.0)
 
-Consumers can use a single package to load form models, retrieve reference tables and map values between catalogues.
+* Separate catalogue definitions and sources into two YAML files. Save data and lookup settings in portable snapshots.
+* Rename model and catalogue functions.
+* Infer required catalogue tables, parent key fields and fixed-cell worksheet dimensions from the model.
+* Support single-column lookup shorthand with exact, case-insensitive matching by default.

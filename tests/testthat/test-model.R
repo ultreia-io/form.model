@@ -6,7 +6,8 @@ test_that("installed resources and ordered accessors work independently of cwd",
   expect_identical(names(get_form_fields(m, "Metadata")),
                    c("Metadata.submission", "Metadata.date", "Metadata.contact_email", "Metadata.comment"))
   expect_identical(names(get_form_sheets(m)), c("Metadata", "Observations", "Samples", "Measurements", "Equipment", "Notes"))
-  expect_identical(unlist(get_form_catalogue_table_ids(m)$code_lists, use.names = FALSE), c("observers", "stations"))
+  expect_identical(get_form_catalogue_table_ids(m),
+                   list(code_lists = list("observers", "stations"), registries = list("contacts")))
   expect_identical(get_form_sheet_layout(m, "Observations")$start_row, 6L)
   expect_identical(get_form_field(m, "Observations.unit")$enum, list("cm", "m"))
   expect_identical(get_form_field(m, "Observations.station")$reference$severity, "error")
@@ -115,8 +116,6 @@ test_that("cell locations decode across column letter boundaries", {
   columns <- c(Z12 = 26, AA12 = 27, AZ12 = 52, BA12 = 53, ZZ12 = 702, AAA12 = 703)
   for (location in names(columns)) {
     d <- definition()
-    d$sheets$Metadata$layout$row_count <- 12L
-    d$sheets$Metadata$layout$column_count <- 703L
     d$sheets$Metadata$fields$submission$location <- location
     field <- get_form_field(as_form_model(d), "Metadata.submission")
     expect_equal(field[c("row", "column")], list(row = 12, column = unname(columns[[location]])))
@@ -132,4 +131,54 @@ test_that("required_field remains one name in declarations and accessors", {
   m <- example_model()
   expect_identical(form_definition(m)$sheets$Observations$fields$unit$required_field, "length")
   expect_identical(get_form_field(m, "Observations.unit")$required_field, "length")
+})
+
+test_that("parent keys use the parent's ordered primary key when child fields are omitted", {
+  original <- example_model()
+  d <- form_definition(original)
+  d$sheets$Notes$parent_key$fields <- NULL
+  implicit <- as_form_model(d)
+  expect_identical(get_form_sheets(implicit)$Notes$parent_key,
+                   get_form_sheets(original)$Notes$parent_key)
+  expect_identical(get_form_sheets(implicit)$Notes$parent_key$fields, list("station", "observation_id"))
+  expect_identical(form_definition(implicit)$sheets$Notes$parent_key, list(sheet = "Observations"))
+
+  names(d$sheets$Notes$fields)[1L] <- "site"
+  d$sheets$Notes$unique_key[[1L]] <- "site"
+  expect_bad(d, "$.sheets.Notes.parent_key", "unknown child field: station")
+  d$sheets$Notes$parent_key$fields <- list("site", "observation_id")
+  explicit <- as_form_model(d)
+  expect_identical(get_form_sheets(explicit)$Notes$parent_key$fields, list("site", "observation_id"))
+})
+
+test_that("inferred parent keys require a declared parent key and compatible child fields", {
+  d <- form_definition(example_model())
+  d$sheets$Notes$parent_key$fields <- NULL
+  changed <- d
+  changed$sheets$Notes$parent_key$sheet <- "Missing"
+  expect_bad(changed, "$.sheets.Notes.parent_key", "unknown parent sheet")
+  changed <- d
+  changed$sheets$Observations$primary_key <- NULL
+  expect_bad(changed, "$.sheets.Notes.parent_key", "parent sheet must declare a primary key")
+  changed <- d
+  changed$sheets$Notes$fields$observation_id$type <- "integer"
+  expect_bad(changed, "$.sheets.Notes.parent_key", "same types as the parent primary key")
+})
+
+test_that("minimum worksheet dimensions report fixed-cell extents and table layouts", {
+  model <- example_model()
+  expect_identical(get_minimum_sheet_dimensions(model, "Metadata"),
+                   list(row_count = 5L, column_count = 3L))
+  expect_identical(get_minimum_sheet_dimensions(model, "Observations"),
+                   list(row_count = NULL, column_count = 11L))
+
+  d <- form_definition(model)
+  d$sheets$Observations$layout$row_count <- 20L
+  d$sheets$Metadata$fields <- stats::setNames(list(), character())
+  updated <- as_form_model(d)
+  expect_identical(get_minimum_sheet_dimensions(updated, "Observations"),
+                   list(row_count = 20L, column_count = 11L))
+  expect_identical(get_minimum_sheet_dimensions(updated, "Metadata"),
+                   list(row_count = 0L, column_count = 0L))
+  expect_error(get_minimum_sheet_dimensions(model, "absent"), "unknown sheet", class = "model_form_error")
 })

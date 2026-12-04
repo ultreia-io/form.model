@@ -12,8 +12,9 @@ get_form_sheet_layout(model, id)
 \item{id}{Exact worksheet name.}
 }
 \value{
-The effective layout (\code{cells} or \code{table}), with table \code{column_count}
-derived from the fields. Unknown sheets raise \code{model_form_error}.
+The effective layout (\code{cells} or \code{table}), with dimensions derived
+from the fields as in \code{\link[=get_form_sheets]{get_form_sheets()}}. Unknown sheets raise
+\code{model_form_error}.
 }
 \description{
 Get a sheet layout

@@ -3,8 +3,7 @@ catalogues:
   code_lists:
     label: Source survey code lists
     tables:
-      stations:
-        id: {matching: exact, ignore_case: true}
+      stations: id
       observers:
-        id: {matching: exact, ignore_case: true}
-        name: {matching: name, ignore_case: true}
+        id: {ignore_case: false}
+        name: {matching: name}

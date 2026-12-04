@@ -15,6 +15,7 @@ reference:
       - get_form_field
       - get_form_sheets
       - get_form_sheet_layout
+      - get_minimum_sheet_dimensions
       - get_form_catalogue_table_ids
       - print.form_model
       - print.form_model_check

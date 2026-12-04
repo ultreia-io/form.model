@@ -4,13 +4,13 @@ catalogues:
     label: Code lists
     tables:
       stations:
-        code: {matching: exact, ignore_case: false}
+        code: {ignore_case: false}
       observers:
-        code: {matching: exact, ignore_case: true}
-        name: {matching: name, ignore_case: true}
+        code: {}
+        name: {matching: name}
   registries:
     label: Registries
     tables:
       contacts:
-        email: {matching: exact, ignore_case: true}
-        name: {matching: name, ignore_case: true}
+        email: {}
+        name: {matching: name}

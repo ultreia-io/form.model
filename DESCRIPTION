@@ -1,6 +1,6 @@
 Package: form.model
 Title: Versioned Form Definitions and Reference Catalogues
-Version: 0.8.0
+Version: 0.9.0
 Authors@R:
     person("Tony", "Chemit", role = c("aut", "cre", "cph"),
            email = "dev@tchemit.fr",

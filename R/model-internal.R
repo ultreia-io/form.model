@@ -33,8 +33,7 @@ check_model_string_argument <- function(x, name) {
 check_form_model_argument <- function(model) {
   required <- c("schema_version", "form", "sheets")
   if (!inherits(model, "form_model") || !is.list(model) ||
-      !all(required %in% names(model)) ||
-      !"references" %in% names(model)) {
+      !all(required %in% names(model))) {
     abort_model("<argument>", "model", "expected a form_model; use as_form_model()")
   }
 }
@@ -213,16 +212,10 @@ plain <- function(x) all(names(attributes(x)) %in% "names")
 #' Collect model consistency diagnostics
 #' @param d Definition that has passed schema checking.
 #' @param add Callback receiving `(path, message)`.
-#' @return Diagnostics for references, constraints, dependencies and layouts,
+#' @return Diagnostics for constraints, dependencies and layouts,
 #'   passed to `add`.
 #' @keywords internal
 semantic_check <- function(d, add) {
-  for (catalogue in names(d$references)) {
-    tables <- unlist(d$references[[catalogue]], use.names = FALSE)
-    for (i in which(duplicated(tables)))
-      add(paste0("$.references.", catalogue, "[", i, "]"),
-          paste0("duplicate reference table: ", tables[[i]]))
-  }
   sheet_names <- names(d$sheets)
   if (anyDuplicated(tolower(sheet_names))) add("$.sheets", "duplicate workbook sheet names (case insensitive)")
   for (sheet_index in seq_along(d$sheets)) {
@@ -232,13 +225,12 @@ semantic_check <- function(d, add) {
     table <- layout$kind == "table"
     layout_path <- paste0("$.sheets.", sheet_name, ".layout")
     if (table && is.null(layout$start_row)) add(paste0(layout_path, ".start_row"), "table requires start_row")
-    if (!table && is.null(layout$column_count)) {
-      add(paste0(layout_path, ".column_count"), "cell layout requires column_count")
+    if (!table) {
+      for (property in intersect(c("start_row", "row_count", "column_count"), names(layout))) {
+        add(paste0(layout_path, ".", property), "property requires a table layout")
+      }
     }
-    if (!table && "start_row" %in% names(layout)) {
-      add(layout_path, "cell layout cannot have table row properties")
-    }
-    if (!is.null(layout$row_count) && !is.null(layout$start_row) && layout$start_row > layout$row_count + 1) {
+    if (table && !is.null(layout$row_count) && !is.null(layout$start_row) && layout$start_row > layout$row_count + 1) {
       add(paste0(layout_path, ".start_row"), "start row exceeds sheet extent")
     }
     if (table && !is.null(layout$column_count) && layout$column_count != length(sheet$fields)) {
@@ -269,7 +261,9 @@ semantic_check <- function(d, add) {
     if (!is.null(sheet$parent_key)) {
       parent <- sheet$parent_key
       path <- paste0("$.sheets.", sheet_name, ".parent_key")
-      child_key <- unlist(parent$fields, use.names = FALSE)
+      target <- d$sheets[[parent$sheet]]
+      child_fields <- if (is.null(parent$fields)) target$primary_key else parent$fields
+      child_key <- unlist(child_fields, use.names = FALSE)
       if (!table) add(path, "parent key requires a table layout")
       if (anyDuplicated(child_key)) add(path, "duplicate parent key fields")
       for (name in setdiff(child_key, field_names)) add(path, paste0("unknown child field: ", name))
@@ -278,7 +272,6 @@ semantic_check <- function(d, add) {
         add(path, paste0("unknown parent sheet: ", parent$sheet))
       } else {
         if (parent_index >= sheet_index) add(path, "parent sheet must precede child sheet")
-        target <- d$sheets[[parent$sheet]]
         target_key <- unlist(target$primary_key, use.names = FALSE)
         if (!length(target_key)) add(path, "parent sheet must declare a primary key")
         if (length(child_key) != length(target_key)) {
@@ -346,14 +339,6 @@ semantic_check <- function(d, add) {
         }, error = function(e) FALSE)
         if (!pattern_ok) add(paste0(field_path, ".pattern"), "invalid PCRE regular expression")
       }
-      use <- constraints$reference
-      if (!is.null(use)) {
-        path <- paste0(field_path, ".reference")
-        if (!use$catalogue %in% names(d$references))
-          add(paste0(path, ".catalogue"), paste0("unknown reference catalogue: ", use$catalogue))
-        else if (!use$table %in% unlist(d$references[[use$catalogue]], use.names = FALSE))
-          add(paste0(path, ".table"), paste0("unknown reference table: ", use$table))
-      }
       dependency <- field$required_field
       if (!is.null(dependency)) {
         if (!dependency %in% field_names) {
@@ -395,8 +380,8 @@ semantic_check <- function(d, add) {
       if (!table && is.null(field$location)) add(paste0(field_path, ".location"), "cell field requires a location")
       if (!table && !is.null(field$location)) {
         cell <- cell_coordinates(field$location)
-        if (!is.null(layout$column_count) && cell$column > layout$column_count) add(paste0(field_path, ".location"), "column exceeds sheet extent")
-        if (!is.null(layout$row_count) && cell$row > layout$row_count) add(paste0(field_path, ".location"), "row exceeds sheet extent")
+        if (cell$column > 16384L || cell$row > 1048576L)
+          add(paste0(field_path, ".location"), "cell address exceeds Excel worksheet limits")
         if (field$location %in% locations) add(paste0(field_path, ".location"), "duplicate workbook location")
         locations <- c(locations, field$location)
       }
