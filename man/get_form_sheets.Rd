@@ -17,6 +17,8 @@ Get sheet definitions
 }
 \details{
 Table layouts include \code{column_count} derived from the ordered fields.
+Fixed-cell layouts report \code{row_count} and \code{column_count} from the last
+declared row and column. An empty fixed-cell layout has zero for both.
 An optional \code{primary_key} preserves the declared sequence of local field names.
 Key components must be filled and their combination must identify one row;
 this package checks the declaration, not submitted values.

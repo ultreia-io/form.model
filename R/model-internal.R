@@ -225,13 +225,12 @@ semantic_check <- function(d, add) {
     table <- layout$kind == "table"
     layout_path <- paste0("$.sheets.", sheet_name, ".layout")
     if (table && is.null(layout$start_row)) add(paste0(layout_path, ".start_row"), "table requires start_row")
-    if (!table && is.null(layout$column_count)) {
-      add(paste0(layout_path, ".column_count"), "cell layout requires column_count")
+    if (!table) {
+      for (property in intersect(c("start_row", "row_count", "column_count"), names(layout))) {
+        add(paste0(layout_path, ".", property), "property requires a table layout")
+      }
     }
-    if (!table && "start_row" %in% names(layout)) {
-      add(layout_path, "cell layout cannot have table row properties")
-    }
-    if (!is.null(layout$row_count) && !is.null(layout$start_row) && layout$start_row > layout$row_count + 1) {
+    if (table && !is.null(layout$row_count) && !is.null(layout$start_row) && layout$start_row > layout$row_count + 1) {
       add(paste0(layout_path, ".start_row"), "start row exceeds sheet extent")
     }
     if (table && !is.null(layout$column_count) && layout$column_count != length(sheet$fields)) {
@@ -381,8 +380,8 @@ semantic_check <- function(d, add) {
       if (!table && is.null(field$location)) add(paste0(field_path, ".location"), "cell field requires a location")
       if (!table && !is.null(field$location)) {
         cell <- cell_coordinates(field$location)
-        if (!is.null(layout$column_count) && cell$column > layout$column_count) add(paste0(field_path, ".location"), "column exceeds sheet extent")
-        if (!is.null(layout$row_count) && cell$row > layout$row_count) add(paste0(field_path, ".location"), "row exceeds sheet extent")
+        if (cell$column > 16384L || cell$row > 1048576L)
+          add(paste0(field_path, ".location"), "cell address exceeds Excel worksheet limits")
         if (field$location %in% locations) add(paste0(field_path, ".location"), "duplicate workbook location")
         locations <- c(locations, field$location)
       }

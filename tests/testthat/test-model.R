@@ -116,8 +116,6 @@ test_that("cell locations decode across column letter boundaries", {
   columns <- c(Z12 = 26, AA12 = 27, AZ12 = 52, BA12 = 53, ZZ12 = 702, AAA12 = 703)
   for (location in names(columns)) {
     d <- definition()
-    d$sheets$Metadata$layout$row_count <- 12L
-    d$sheets$Metadata$layout$column_count <- 703L
     d$sheets$Metadata$fields$submission$location <- location
     field <- get_form_field(as_form_model(d), "Metadata.submission")
     expect_equal(field[c("row", "column")], list(row = 12, column = unname(columns[[location]])))
@@ -165,4 +163,22 @@ test_that("inferred parent keys require a declared parent key and compatible chi
   changed <- d
   changed$sheets$Notes$fields$observation_id$type <- "integer"
   expect_bad(changed, "$.sheets.Notes.parent_key", "same types as the parent primary key")
+})
+
+test_that("minimum worksheet dimensions report fixed-cell extents and table layouts", {
+  model <- example_model()
+  expect_identical(get_minimum_sheet_dimensions(model, "Metadata"),
+                   list(row_count = 5L, column_count = 3L))
+  expect_identical(get_minimum_sheet_dimensions(model, "Observations"),
+                   list(row_count = NULL, column_count = 11L))
+
+  d <- form_definition(model)
+  d$sheets$Observations$layout$row_count <- 20L
+  d$sheets$Metadata$fields <- stats::setNames(list(), character())
+  updated <- as_form_model(d)
+  expect_identical(get_minimum_sheet_dimensions(updated, "Observations"),
+                   list(row_count = 20L, column_count = 11L))
+  expect_identical(get_minimum_sheet_dimensions(updated, "Metadata"),
+                   list(row_count = 0L, column_count = 0L))
+  expect_error(get_minimum_sheet_dimensions(model, "absent"), "unknown sheet", class = "model_form_error")
 })
