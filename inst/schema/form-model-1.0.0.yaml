@@ -1,3 +1,6 @@
+# Defines versioned models for Excel workbooks and tabular data.
+# This schema checks structure. Loading a model also checks consistency
+# across sheets, fields and layout declarations.
 dialect: form.model/schema/1
 contract_version: 1.0.0
 root: model
@@ -5,6 +8,7 @@ definitions:
   text:
     type: string
     min_length: 1
+  # Shared syntax for identifiers, including model IDs and field names in keys.
   id:
     type: string
     pattern: ^[A-Za-z][A-Za-z0-9_.-]*$
@@ -17,9 +21,7 @@ definitions:
   positive:
     type: integer
     minimum: 1
-  count:
-    type: integer
-    minimum: 0
+  # Semantic types used to check field values.
   type:
     type: string
     enum:
@@ -32,16 +34,24 @@ definitions:
     - boolean
     - date
     - datetime
+  # The model identity and kind are independent of schema_version.
+  # Workbook models can use either layout. Tabular models use table layouts.
   form:
     type: mapping
     required:
     - id
     - version
+    - kind
     properties:
       id:
         ref: id
       version:
         ref: version
+      kind:
+        type: string
+        enum: [workbook, tabular]
+  # A field binding selects a named lookup from the catalogue configuration.
+  # The binding defaults to error severity.
   reference_use:
     type: mapping
     required: [catalogue, table, lookup]
@@ -55,6 +65,8 @@ definitions:
       severity:
         type: string
         enum: [error, warning]
+  # Consecutive numbering applies to integer or string fields in table sheets.
+  # Numbering starts at start for each group of values from group_by.
   sequence_rule:
     type: mapping
     required: [start, group_by]
@@ -66,39 +78,61 @@ definitions:
         items:
           ref: id
         min_items: 1
+  enum_values:
+    type: sequence
+    items:
+      type: scalar
+    min_items: 1
+  # A bare list is shorthand for values. Text comparisons ignore case by default.
+  field_enum:
+    type: mapping
+    shorthand:
+      ref: enum_values
+    required: [values]
+    properties:
+      values:
+        ref: enum_values
+      ignore_case:
+        ref: boolean
   field:
     type: mapping
     required:
     - type
     properties:
+      # A field is optional by default. Primary key fields always require values.
       mandatory:
         ref: boolean
+      # Fixed-cell fields require an uppercase A1 address. The model check
+      # also checks that addresses are distinct and within Excel limits.
       location:
         type: string
         pattern: ^[A-Z]+[1-9][0-9]*$
       type:
         ref: type
+      # Names the other field whose presence makes this field required.
       required_field:
         ref: id
       enum:
-        type: sequence
-        items:
-          type: scalar
-        min_items: 1
+        ref: field_enum
+      # Numeric bounds are inclusive. Integer fields require integral bounds.
       minimum:
         ref: number
       maximum:
         ref: number
+      # Names a field on the same sheet with the same numeric type.
       maximum_field:
         ref: id
       sequence:
         ref: sequence_rule
+      # A PCRE expression for string, email, date or datetime values.
       pattern:
         ref: text
+      # Checks uniqueness of supplied values in a table column when true.
       unique:
         ref: boolean
       reference:
         ref: reference_use
+  # The declaration order determines the column order in table sheets.
   fields:
     type: mapping
     key_pattern: ^[A-Za-z][A-Za-z0-9_.-]*$
@@ -115,12 +149,12 @@ definitions:
         enum:
         - cells
         - table
+      # The model check requires start_row for table sheets. Rows before it
+      # form the preamble.
       start_row:
         ref: positive
-      column_count:
-        ref: count
-      row_count:
-        ref: count
+  # The parent must be an earlier table sheet with a primary key.
+  # Omitted fields use the parent key field names in the same order.
   parent_key:
     type: mapping
     required: [sheet]
@@ -142,16 +176,20 @@ definitions:
         ref: layout
       parent_key:
         ref: parent_key
+      # Row keys and completeness constraints apply to table sheets.
+      # Each field in the primary key must have a value and the combination must be unique.
       primary_key:
         type: sequence
         items:
           ref: id
         min_items: 1
+      # Checks combinations whose fields are all supplied and correctly typed.
       unique_key:
         type: sequence
         items:
           ref: id
         min_items: 1
+      # Requires one selected value on each populated row. Defaults to error severity.
       at_least_one:
         type: mapping
         required: [fields]
@@ -166,12 +204,14 @@ definitions:
             enum: [error, warning, info]
       fields:
         ref: fields
+  # Sheet names must be distinct regardless of case.
   sheets:
     type: mapping
     key_pattern: ^[A-Za-z][A-Za-z0-9_.-]*$
     values:
       ref: sheet
     min_items: 1
+  # Catalogue requirements are derived from field bindings.
   model:
     type: mapping
     required:
