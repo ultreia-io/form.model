@@ -1,6 +1,6 @@
 # Survey form example
 
-`form.xlsx` and `form-empty.xlsx` match `form.yaml`, version `2026.2`.
+`form.xlsx` and `form-empty.xlsx` match `form-model.yaml`, version `1.0.0`.
 Both forms use the same layout, styles and Excel date system.
 
 The populated workbook demonstrates valid records and validation findings.
@@ -69,13 +69,13 @@ Retrieve the populated form with `resolve_package_resource_path("examples/survey
 
 The survey catalogue supplies the station, observer and contact values used in the form.
 A second catalogue identifies the same stations and observers by technical IDs.
-`mapping/mapping.yaml` translates those IDs into the codes used in the survey form.
+`mapping/catalogues-mapping.yaml` translates those IDs into the codes used in the survey form.
 
 ## Reference files
 
 ```text
 survey/
-├── form.yaml
+├── form-model.yaml
 ├── form.xlsx
 ├── form-empty.xlsx
 ├── catalogues/
@@ -89,7 +89,7 @@ survey/
 │       ├── code_lists/
 │       └── registries/
 └── mapping/
-    ├── mapping.yaml
+    ├── catalogues-mapping.yaml
     └── correspondences/
         └── stations.csv
 ```
@@ -129,7 +129,7 @@ The reference catalogues guide demonstrates how to prepare and use the survey lo
 
 `catalogues/incoming/` contains the station and observer identifiers received for mapping. `catalogues/target/` contains the codes used by the survey form.
 
-`mapping/mapping.yaml` uses the incoming code lists as `source` and the survey code lists as `target`.
+`mapping/catalogues-mapping.yaml` uses the incoming code lists as `source` and the survey code lists as `target`.
 
 The existing contact registry remains available to the survey model.
 

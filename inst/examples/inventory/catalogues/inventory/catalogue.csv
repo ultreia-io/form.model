@@ -1,0 +1,2 @@
+domain,id,csv_path,version,updated_at,published_at,sha256
+inventory,items,items.csv,1.0.0,2026-01-01,2026-01-01T00:00:00Z,1a96830d735d45fe73da7ca7eb124b2a0302259582ad65fbfb514b655864b356

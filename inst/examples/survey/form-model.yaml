@@ -1,7 +1,8 @@
 schema_version: 1.0.0
 form:
   id: survey
-  version: '2026.2'
+  version: '1.0.0'
+  kind: workbook
 sheets:
   # Fixed cells addressed by their Excel coordinates.
   Metadata:
