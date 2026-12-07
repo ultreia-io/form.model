@@ -623,3 +623,26 @@ is_lookup_text <- function(x) {
 is_missing_lookup_value <- function(x) {
   is.null(x) || identical(x, NA) || identical(x, NA_character_)
 }
+
+#' Reconstruct configuration from frozen snapshot definitions
+#' @param frozen List of resolved lookup mappings saved with the snapshots.
+#' @return A checked configuration independent of the installed defaults.
+#' @keywords internal
+build_snapshot_catalogues_configuration <- function(frozen) {
+  config <- list(schema_version = "1.0.0", catalogues = list())
+  for (model in frozen) for (spec in model) {
+    if (!identical(spec$name, spec$column))
+      stop("Frozen lookup name must equal its column: ", spec$table, "/", spec$name, call. = FALSE)
+    if (!is.null(spec$catalogue_label)) {
+      previous_label <- config$catalogues[[spec$catalogue]]$label
+      if (!is.null(previous_label) && !identical(previous_label, spec$catalogue_label)) stop("Conflicting catalogue label")
+      config$catalogues[[spec$catalogue]]$label <- spec$catalogue_label
+    }
+    settings <- spec[intersect(c("matching", "ignore_case"), names(spec))]
+    previous <- config$catalogues[[spec$catalogue]]$tables[[spec$table]][[spec$name]]
+    if (!is.null(previous) && !identical(previous, settings))
+      stop("Conflicting frozen lookup: ", spec$table, "/", spec$name, call. = FALSE)
+    config$catalogues[[spec$catalogue]]$tables[[spec$table]][[spec$name]] <- settings
+  }
+  config
+}

@@ -185,6 +185,65 @@ write_catalogues_snapshot_configuration <- function(configuration, directory) {
   invisible(c(configuration = configuration_path, sources = sources_path))
 }
 
+#' Save the catalogues used by one or more form models
+#'
+#' @param model A form model or a nonempty list of form models. Models can
+#'   share tables and lookups. Previously resolved settings must agree with the
+#'   supplied configuration.
+#' @param configuration Catalogue configuration and sources returned by
+#'   [read_catalogues_configuration()].
+#' @param directory New folder for the snapshot.
+#' @param offline Use only verified files already cached for these sources.
+#' @return The snapshot directory path, invisibly. Read its settings with
+#'   [read_catalogues_snapshot_configuration()].
+#' @details Saves the union of the models' tables, aliases and lookup settings.
+#'   Each table is retrieved once. The snapshot sources point to local folders.
+#' @export
+write_form_catalogue_snapshot <- function(model, configuration, directory, offline = FALSE) {
+  require_nonempty_string(directory, "directory")
+  if (file.exists(directory)) stop("Output already exists: ", directory, call. = FALSE)
+  models <- if (inherits(model, "form_model")) list(model) else model
+  if (!is.list(models) || !length(models) ||
+      !all(vapply(models, inherits, logical(1), "form_model")))
+    stop("Supply a form model or a nonempty list of form models.", call. = FALSE)
+
+  definitions <- lapply(models, function(item) as_form_model(form_definition(item)))
+  frozen <- lapply(models, function(item) {
+    previous <- attr(item, "reference_lookups", exact = TRUE)
+    if (!is.null(previous)) return(previous)
+    resolved <- resolve_form_catalogue_lookups(item, configuration)
+    attr(resolved, "reference_lookups", exact = TRUE)
+  })
+  settings <- build_snapshot_catalogues_configuration(frozen)
+  if (!length(settings$catalogues)) stop("The models have no catalogue bindings.", call. = FALSE)
+  groups <- names(settings$catalogues)
+  if (any(groups %in% c(".", "..") | grepl("[/\\\\:]", groups)))
+    stop("Snapshot catalogue names must be directory names.", call. = FALSE)
+  catalogues <- lapply(groups, function(group) {
+    load_catalogue_tables(names(settings$catalogues[[group]]$tables),
+      configuration$catalogues[[group]]$source, offline = offline)
+  })
+  names(catalogues) <- groups
+  for (i in seq_along(definitions)) {
+    prepared <- prepare_form_catalogue_lookups(definitions[[i]], configuration, catalogues = catalogues)
+    if (!identical(attr(prepared$model, "reference_lookups", exact = TRUE), frozen[[i]]))
+      stop("Model lookup settings differ from the snapshot configuration.", call. = FALSE)
+  }
+
+  dir.create(dirname(directory), recursive = TRUE, showWarnings = FALSE)
+  if (!dir.create(directory, mode = "0700", showWarnings = FALSE))
+    stop("Cannot create snapshot directory: ", directory, call. = FALSE)
+  completed <- FALSE
+  on.exit(if (!completed) unlink(directory, recursive = TRUE), add = TRUE)
+  for (group in groups) {
+    write_catalogue_snapshot(catalogues[[group]], file.path(directory, group),
+      alias_columns = lapply(settings$catalogues[[group]]$tables, names))
+  }
+  write_catalogues_snapshot_configuration(settings, directory)
+  completed <- TRUE
+  invisible(normalizePath(directory, mustWork = TRUE))
+}
+
 #' Write a local snapshot of one catalogue
 #' @param catalogue Verified tables returned by [load_catalogue_tables()].
 #' @param directory New directory for the local catalogue.
@@ -562,7 +621,7 @@ find_matching_row_indices <- function(index, values) {
 #'   No catalogue rows are loaded. Unknown table or lookup names fail immediately.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the named reference lookup settings.
 #' catalogue_directory <- system.file(
 #'   "examples", "survey", "catalogues", "target", package = "form.model"
@@ -635,7 +694,7 @@ resolve_form_catalogue_lookups <- function(model, configuration = NULL) {
 #'   No validation rules are run.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the catalogue sources and lookup definitions.
 #' catalogue_directory <- system.file(
 #'   "examples", "survey", "catalogues", "target", package = "form.model"
