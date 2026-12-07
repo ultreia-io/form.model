@@ -24,7 +24,7 @@ Use \code{\link[=form_definition]{form_definition()}} for the original declarati
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Inspect the observation fields in workbook column order.
 get_form_fields(model_definition, sheet = "Observations")
 }

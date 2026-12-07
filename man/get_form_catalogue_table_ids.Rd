@@ -22,7 +22,7 @@ The table IDs come from each field's \code{reference} property.
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Inspect the catalogue and table requirements.
 get_form_catalogue_table_ids(model_definition)
 }

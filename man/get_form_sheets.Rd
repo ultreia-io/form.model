@@ -18,7 +18,7 @@ Get sheet definitions
 \details{
 Table layouts include \code{column_count} derived from the ordered fields.
 Fixed-cell layouts report \code{row_count} and \code{column_count} from the last
-declared row and column. An empty fixed-cell layout has zero for both.
+declared row and column.
 An optional \code{primary_key} preserves the declared sequence of local field names.
 Key components must be filled and their combination must identify one row;
 this package checks the declaration, not submitted values.
@@ -27,11 +27,14 @@ names, in the same order.
 \code{unique_key} preserves an ordered key whose complete values must be unique.
 \code{at_least_one} preserves selected fields and optional severity (default error);
 populated rows must supply at least one selected value.
+A field's \code{enum} contains its allowed values; \code{enum_ignore_case} is present
+when the model explicitly sets the option. The default comparison for
+strings and email addresses ignores case.
 Use \code{\link[=form_definition]{form_definition()}} for the original declarations.
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # List the worksheet names in workbook order.
 names(get_form_sheets(model_definition))
 }

@@ -20,7 +20,7 @@ Construct a checked model
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Construct a checked model from the definition.
 as_form_model(form_definition(model_definition))
 }

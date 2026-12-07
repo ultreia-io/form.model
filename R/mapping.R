@@ -5,7 +5,7 @@
 #' An S3 `mapping_configuration` is a named list of correspondences between two reference catalogues.
 #'
 #' @section Construction:
-#' Use [read_mapping_configuration()] to read and validate `mapping.yaml`.
+#' Use [read_mapping_configuration()] to read and validate `catalogues-mapping.yaml`.
 #'
 #' Lookup defaults and returned properties are made explicit, and correspondence-file paths become absolute.
 #'
@@ -48,7 +48,7 @@ read_mapping_schema <- function(version = "1.0.0") {
   require_nonempty_string(version, "version")
   if (!identical(version, "1.0.0"))
     stop("Unsupported mapping schema version.", call. = FALSE)
-  yaml::read_yaml(system.file("schema", "mapping-1.0.0.yaml",
+  yaml::read_yaml(system.file("schema", "catalogues-mapping-1.0.0.yaml",
     package = "form.model", mustWork = TRUE), eval.expr = FALSE)
 }
 
@@ -69,7 +69,7 @@ read_mapping_schema <- function(version = "1.0.0") {
 #'   existence, contents and table columns are checked during preparation.
 #' @examples
 #' mapping <- read_mapping_configuration(system.file(
-#'   "examples", "survey", "mapping", "mapping.yaml", package = "form.model"))
+#'   "examples", "survey", "mapping", "catalogues-mapping.yaml", package = "form.model"))
 #' names(mapping$mappings)
 #' @export
 read_mapping_configuration <- function(path) {
@@ -213,7 +213,7 @@ resolve_mapping_lookups <- function(mapping, configurations) {
 #' @examples
 #' local({
 #'   directory <- system.file("examples", "survey", package = "form.model")
-#'   mapping <- read_mapping_configuration(file.path(directory, "mapping", "mapping.yaml"))
+#'   mapping <- read_mapping_configuration(file.path(directory, "mapping", "catalogues-mapping.yaml"))
 #'   source <- read_catalogues_configuration(
 #'     file.path(directory, "catalogues", "incoming", "catalogues-configuration.yaml"),
 #'     sources_path = file.path(directory, "catalogues", "incoming", "catalogues-sources.yaml"))

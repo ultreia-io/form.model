@@ -31,6 +31,6 @@ existence, contents and table columns are checked during preparation.
 }
 \examples{
 mapping <- read_mapping_configuration(system.file(
-  "examples", "survey", "mapping", "mapping.yaml", package = "form.model"))
+  "examples", "survey", "mapping", "catalogues-mapping.yaml", package = "form.model"))
 names(mapping$mappings)
 }

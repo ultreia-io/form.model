@@ -25,7 +25,7 @@ Submitted data is not checked.
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Check the structure and consistency of the definition.
 check_form_model(form_definition(model_definition))
 }

@@ -32,12 +32,38 @@ test_that("model consistency is checked without a top-level catalogue declaratio
   expect_bad(d, "$.sheets", "duplicate workbook")
   d <- definition(); d$sheets[[2]]$fields[[1]]$reference <- list(catalogue = "code_lists", table = "absent", lookup = "code")
   expect_true(check_form_model(d)$valid)
-  d <- definition(); d$sheets[[2]]$fields[[2]]$reference <- list(catalogue = "code_lists", table = "stations", lookup = "code")
-  expect_true(check_form_model(d)$valid)
   d <- definition(); d$sheets[[2]]$fields[[4]]$required_field <- "absent"
   expect_bad(d, ".required_field", "unknown field")
   d <- definition(); d$sheets[[2]]$fields[[4]]$required_field <- "unit"
   expect_bad(d, ".required_field", "own mandatory")
+})
+
+test_that("model files reject catalogue bindings on non-text fields", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model_yaml <- c(
+    'schema_version: "1.0.0"',
+    'form: {id: survey, version: "1.0.0", kind: workbook}',
+    "sheets:",
+    "  Records:",
+    "    layout: {kind: table, start_row: 1}",
+    "    fields:",
+    "      code:",
+    "        reference: {catalogue: code_lists, table: stations, lookup: code}"
+  )
+  for (type in c("string", "email")) {
+    writeLines(c(model_yaml, paste0("        type: ", type)), path)
+    expect_s3_class(read_form_model(path), "form_model")
+  }
+  for (type in c("integer", "number", "latitude", "longitude", "boolean", "date", "datetime")) {
+    writeLines(c(model_yaml, paste0("        type: ", type)), path)
+    expect_error(
+      read_form_model(path),
+      paste0("$.sheets.Records.fields.code.reference: ",
+             "reference requires a string or email field"),
+      class = "model_form_error",
+      fixed = TRUE
+    )
+  }
 })
 
 test_that("declared constraints are coherent", {
@@ -57,25 +83,81 @@ test_that("declared constraints are coherent", {
   expect_bad(d, ".enum[2]", "above maximum")
   d <- definition(); d$sheets[[1]]$fields[[1]]$enum <- list("bad")
   expect_bad(d, ".enum[1]", "does not match pattern")
-  for (v in c("2026-02-30", "tomorrow", "2026-2-1")) {
-    d <- definition(); d$sheets[[1]]$fields[[2]]$enum <- list(v)
-    expect_bad(d, ".enum[1]", "incompatible")
-  }
-  d <- definition(); d$sheets[[1]]$fields[[2]]$enum <- list("2026-02-28")
-  d$sheets[[2]]$fields[[6]]$enum <- list("2026-02-28T12:01:02Z")
+})
+
+test_that("maximum_field requires matching numeric field types", {
+  d <- definition()
   expect_true(check_form_model(d)$valid)
-  d$sheets[[2]]$fields[[6]]$enum <- list("2026-02-28T99:01:02Z")
-  expect_bad(d, ".enum[1]", "incompatible")
+
+  d$sheets$Samples$fields$minimum_length$type <- "integer"
+  expect_bad(d, ".maximum_field", "expected integer, found number")
+  d$sheets$Samples$fields$maximum_length$type <- "latitude"
+  expect_bad(d, ".maximum_field", "expected integer, found latitude")
+
+  d$sheets$Samples$fields$minimum_length$type <- "latitude"
+  expect_true(check_form_model(d)$valid)
+})
+
+test_that("expanded enums preserve the allowed values and explicit case option", {
+  d <- definition()
+  field <- d$sheets$Observations$fields$unit
+  values <- field$enum
+  expect_true(length(values) > 0L)
+  d$sheets$Observations$fields$unit$enum <- list(values = values)
+  model <- as_form_model(d)
+  expect_identical(get_form_field(model, "Observations.unit")$enum, values)
+  expect_null(get_form_field(model, "Observations.unit")$enum_ignore_case)
+
+  d$sheets$Observations$fields$unit$enum$ignore_case <- FALSE
+  model <- as_form_model(d)
+  expect_identical(form_definition(model), d)
+  expect_identical(get_form_field(model, "Observations.unit")$enum_ignore_case, FALSE)
+  expect_identical(get_form_sheets(model)$Observations$fields$unit$enum, values)
+})
+
+test_that("expanded enums require valid options and field values", {
+  d <- definition()
+  d$sheets$Observations$fields$unit$enum <- list(ignore_case = TRUE)
+  expect_bad(d, ".enum.values", "missing required property")
+  d$sheets$Observations$fields$unit$enum <- list(values = list())
+  expect_bad(d, ".enum.values", "requires at least")
+  d$sheets$Observations$fields$unit$enum <- list(values = list("cm"), ignore_case = "false")
+  expect_bad(d, ".enum.ignore_case", "expected boolean")
+  d$sheets$Observations$fields$unit$enum <- list(values = list("cm", 1))
+  expect_bad(d, ".enum.values[2]", "value incompatible with string")
+  d$sheets$Observations$fields$unit$enum <- list(values = list("cm", "cm"))
+  expect_bad(d, ".enum.values[2]", "duplicate enum value")
+})
+
+test_that("workbook models allow fixed cells and tabular models require tables", {
+  d <- definition()
+  expect_true(check_form_model(d)$valid)
+  d$form$kind <- NULL
+  expect_bad(d, "$.form.kind", "missing required property")
+
+  d$form$kind <- "unknown"
+  expect_bad(d, "$.form.kind", "unsupported value")
+
+  d$form$kind <- "tabular"
+  expect_bad(d, "$.sheets.Metadata.layout.kind", "tabular models require a table layout")
+
+  d$sheets$Metadata <- NULL
+  model <- as_form_model(d)
+  expect_identical(get_form_metadata(model)$form$kind, "tabular")
+  expect_identical(get_form_sheet_layout(model, "Observations")$start_row, 6L)
+
+  d$sheets$Observations$layout$start_row <- NULL
+  expect_bad(d, "$.sheets.Observations.layout.start_row", "table requires start_row")
 })
 
 test_that("workbook layout locations and extents are checked", {
   changes <- list(
     list(c("sheets",2,"layout","start_row"), NULL, ".start_row", "requires start_row"),
-    list(c("sheets",1,"layout","column_count"), 3L, ".column_count", "requires a table layout"),
-    list(c("sheets",1,"layout","row_count"), 5L, ".row_count", "requires a table layout"),
+    list(c("sheets",1,"layout","column_count"), 3L, ".column_count", "unsupported property"),
+    list(c("sheets",1,"layout","row_count"), 5L, ".row_count", "unsupported property"),
     list(c("sheets",1,"layout","start_row"), 1L, ".start_row", "requires a table layout"),
     list(c("sheets",2,"layout","header_row"), 6L, ".header_row", "unsupported property"),
-    list(c("sheets",2,"layout","row_count"), 1L, ".start_row", "sheet extent"),
+    list(c("sheets",2,"layout","row_count"), 1L, ".row_count", "unsupported property"),
     list(c("sheets",1,"fields",1,"location"), NULL, ".location", "requires a location"),
     list(c("sheets",1,"fields",1,"header"), "X", ".header", "unsupported property"),
     list(c("sheets",1,"fields",1,"location"), "C1048577", ".location", "Excel worksheet limits"),
@@ -84,7 +166,7 @@ test_that("workbook layout locations and extents are checked", {
     list(c("sheets",2,"fields",1,"location"), "A1", ".location", "declared order"),
     list(c("sheets",2,"fields",1,"column"), 1L, ".column", "unsupported property"),
     list(c("sheets",2,"fields",2,"header"), "STATION", ".header", "unsupported property"),
-    list(c("sheets",2,"layout","column_count"), 5L, ".column_count", "field count")
+    list(c("sheets",2,"layout","column_count"), length(definition()$sheets[[2]]$fields), ".column_count", "unsupported property")
   )
   set <- function(x, path, value) {
     key <- path[[1]]
@@ -93,16 +175,72 @@ test_that("workbook layout locations and extents are checked", {
     x
   }
   for (change in changes) expect_bad(set(definition(), change[[1]], change[[2]]), change[[3]], change[[4]])
-  d <- definition()
-  d$sheets$Empty <- list(fields = stats::setNames(list(), character()),
-                         layout = list(kind = "table", column_count = 0L,
-                                       start_row = 1L, row_count = 0L))
-  expect_true(check_form_model(d)$valid)
 })
 
-test_that("temporal enum values must be text", {
-  d <- definition(); d$sheets[[1]]$fields[[2]]$enum <- list(20260101)
-  expect_bad(d, ".enum[1]", "incompatible")
+test_that("every declared sheet requires at least one field", {
+  d <- definition()
+  d$sheets$Empty <- list(layout = list(kind = "cells"),
+                         fields = stats::setNames(list(), character()))
+  expect_bad(d, "$.sheets.Empty.fields", "sheet must declare at least one field")
+
+  d$sheets$Empty$layout <- list(kind = "table", start_row = 1L)
+  expect_bad(d, "$.sheets.Empty.fields", "sheet must declare at least one field")
+
+  d$sheets$Empty <- NULL
+  expect_identical(check_form_model(d)$valid, TRUE)
+})
+
+test_that("active field uniqueness requires a table layout", {
+  d <- definition()
+  d$sheets$Metadata$fields$submission$unique <- TRUE
+  expect_bad(d, "$.sheets.Metadata.fields.submission.unique", "unique: true requires a table layout")
+
+  d$sheets$Metadata$fields$submission$unique <- FALSE
+  d$sheets$Equipment$fields$serial$unique <- TRUE
+  expect_identical(get_form_field(as_form_model(d), "Equipment.serial")$unique, TRUE)
+})
+
+test_that("temporal field types require valid ISO dates and timestamps", {
+  expect_true(form_value_matches_type("2026-02-28", "date"))
+  expect_true(form_value_matches_type("2026-02-28T12:01:02Z", "datetime"))
+  for (value in c("2026-02-30", "tomorrow", "2026-2-1")) {
+    expect_false(form_value_matches_type(value, "date"))
+  }
+  expect_false(form_value_matches_type("2026-02-28T99:01:02Z", "datetime"))
+})
+
+test_that("model files restrict both enum forms to text and numeric field types", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model_yaml <- c(
+    'schema_version: "1.0.0"',
+    'form: {id: survey, version: "1.0.0", kind: workbook}',
+    "sheets:",
+    "  Records:",
+    "    layout: {kind: table, start_row: 1}",
+    "    fields:",
+    "      value:"
+  )
+  accepted <- c(string = "cm", email = "test@example.org", integer = "1", number = "1.5")
+  rejected <- c(date = '"2026-02-28"', datetime = '"2026-02-28T12:01:02Z"',
+                latitude = "1.5", longitude = "1.5", boolean = "true")
+  for (syntax in c("[%s]", "{values: [%s]}")) {
+    candidates <- c(accepted, rejected)
+    for (type in names(candidates)) {
+      writeLines(c(model_yaml, paste0("        type: ", type),
+                   paste0("        enum: ", sprintf(syntax, candidates[[type]]))), path)
+      if (type %in% names(accepted)) {
+        expect_s3_class(read_form_model(path), "form_model")
+      } else {
+        expect_error(
+          read_form_model(path),
+          paste0("$.sheets.Records.fields.value.enum: ",
+                 "enum requires a string, email, integer or number field"),
+          class = "model_form_error",
+          fixed = TRUE
+        )
+      }
+    }
+  }
 })
 
 test_that("compact constraints reject invalid declarations", {
@@ -142,8 +280,4 @@ test_that("cell layouts derive both dimensions from their field addresses", {
   expect_identical(get_form_sheet_layout(model, "Metadata"),
                    list(kind = "cells", row_count = 25L, column_count = 27L))
   expect_equal(get_form_field(model, "Metadata.comment")$row, 25L)
-
-  d$sheets$Metadata$fields <- stats::setNames(list(), character())
-  expect_identical(get_form_sheet_layout(as_form_model(d), "Metadata"),
-                   list(kind = "cells", row_count = 0L, column_count = 0L))
 })

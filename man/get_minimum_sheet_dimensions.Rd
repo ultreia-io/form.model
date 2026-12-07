@@ -13,9 +13,8 @@ get_minimum_sheet_dimensions(model, id)
 }
 \value{
 A list with \code{row_count} and \code{column_count}. For a fixed-cell sheet,
-they are the highest declared row and column, or zero when it has no fields.
-For a table, \code{column_count} is the number of fields and \code{row_count} is its
-declared row count or \code{NULL} when omitted.
+they are the highest declared row and column.
+For a table, \code{column_count} is the number of fields and \code{row_count} is \code{NULL}.
 }
 \description{
 Get the minimum worksheet dimensions described by a model
@@ -25,7 +24,7 @@ These dimensions describe the declared layout. Unknown worksheets
 raise a \code{model_form_error}.
 }
 \examples{
-model <- read_form_model("examples/survey/form.yaml", "form.model")
+model <- read_form_model("examples/survey/form-model.yaml", "form.model")
 get_minimum_sheet_dimensions(model, "Metadata")
 }
 \seealso{

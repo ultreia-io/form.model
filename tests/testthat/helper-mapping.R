@@ -2,8 +2,8 @@
 mapping_test_fixture <- function(envir = parent.frame()) {
   directory <- withr::local_tempdir(.local_envir = envir)
   example <- system.file("examples", "survey", package = "form.model")
-  file.copy(file.path(example, "mapping", c("mapping.yaml", "correspondences")), directory, recursive = TRUE)
-  path <- file.path(directory, "mapping.yaml")
+  file.copy(file.path(example, "mapping", c("catalogues-mapping.yaml", "correspondences")), directory, recursive = TRUE)
+  path <- file.path(directory, "catalogues-mapping.yaml")
   configurations <- stats::setNames(lapply(c("source", "target"), function(name) {
     catalogue_directory <- file.path(example, "catalogues", if (name == "source") "incoming" else "target")
     configuration <- read_catalogues_configuration(

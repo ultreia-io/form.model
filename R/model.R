@@ -7,7 +7,7 @@
 #'   raise `model_form_error`.
 #' @examples
 #' # Locate the installed survey definition.
-#' resolve_package_resource_path("examples/survey/form.yaml", "form.model")
+#' resolve_package_resource_path("examples/survey/form-model.yaml", "form.model")
 #' @export
 resolve_package_resource_path <- function(path, package) {
   check_model_string_argument(path, "path")
@@ -29,7 +29,7 @@ resolve_package_resource_path <- function(path, package) {
 #' @param path Path to the file.
 #' @return A lowercase hexadecimal string representing the SHA-256 of the file bytes.
 #' @examples
-#' path <- resolve_package_resource_path("examples/survey/form.yaml", "form.model")
+#' path <- resolve_package_resource_path("examples/survey/form-model.yaml", "form.model")
 #' compute_file_sha256(path)
 #' @export
 compute_file_sha256 <- function(path) {
@@ -47,7 +47,7 @@ compute_file_sha256 <- function(path) {
 #'   are unsupported. The source path is not stored in the model.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
@@ -68,7 +68,7 @@ read_form_model <- function(path, package = NULL) {
 #' # Create the temporary model directory.
 #' dir.create(model_directory)
 #' # Copy the survey definition using the named-loader convention.
-#' file.copy(resolve_package_resource_path("examples/survey/form.yaml", "form.model"),
+#' file.copy(resolve_package_resource_path("examples/survey/form-model.yaml", "form.model"),
 #'   file.path(model_directory, "survey-form.yaml"))
 #' # Load the definition using its filename prefix.
 #' load_form_model("survey", model_directory)
@@ -93,7 +93,7 @@ load_form_model <- function(name, directory) {
 #'   anything other than one match raise `model_form_error`.
 #' @examples
 #' # Select the survey definition with the exact requested version.
-#' select_form_model("examples/survey/form.yaml", "survey", "2026.2",
+#' select_form_model("examples/survey/form-model.yaml", "survey", "1.0.0",
 #'                   package = "form.model")
 #' @export
 select_form_model <- function(paths, id, version, package = NULL) {
@@ -128,7 +128,7 @@ select_form_model <- function(paths, id, version, package = NULL) {
 read_form_schema <- function(version = "1.0.0") {
   check_model_string_argument(version, "version")
   if (!identical(version, "1.0.0")) abort_model("<schema>", "version", "unsupported schema version")
-  read_yaml_data(resolve_package_resource_path("schema/model-1.0.0.yaml", "form.model"))
+  read_yaml_data(resolve_package_resource_path("schema/form-model-1.0.0.yaml", "form.model"))
 }
 
 #' Check a form definition
@@ -141,7 +141,7 @@ read_form_schema <- function(version = "1.0.0") {
 #'   Submitted data is not checked.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Check the structure and consistency of the definition.
 #' check_form_model(form_definition(model_definition))
 #' @export
@@ -164,7 +164,7 @@ check_form_model <- function(definition, resource = "<list>") {
 #'   Invalid definitions raise `model_form_error` with diagnostics.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Construct a checked model from the definition.
 #' as_form_model(form_definition(model_definition))
 #' @export
@@ -228,7 +228,7 @@ form_value_matches_type <- function(x, type) {
 #'   Treat checked models as read-only. Invalid model arguments raise `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the declared form identity.
 #' form_definition(model_definition)$form
 #' @export
@@ -241,10 +241,10 @@ form_definition <- function(model) {
 
 #' Get form identity and versions
 #' @inheritParams form_definition
-#' @return A list with `form` and `schema_version`.
+#' @return A list with the declared `form` and `schema_version`.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the model identity and schema version.
 #' get_form_metadata(model_definition)
 #' @export
@@ -258,7 +258,7 @@ get_form_metadata <- function(model) {
 #' @return Sheets in declaration order, named by worksheet, each with `fields` and `layout`.
 #' @details Table layouts include `column_count` derived from the ordered fields.
 #'   Fixed-cell layouts report `row_count` and `column_count` from the last
-#'   declared row and column. An empty fixed-cell layout has zero for both.
+#'   declared row and column.
 #'   An optional `primary_key` preserves the declared sequence of local field names.
 #'   Key components must be filled and their combination must identify one row;
 #'   this package checks the declaration, not submitted values.
@@ -267,10 +267,13 @@ get_form_metadata <- function(model) {
 #'   `unique_key` preserves an ordered key whose complete values must be unique.
 #'   `at_least_one` preserves selected fields and optional severity (default error);
 #'   populated rows must supply at least one selected value.
+#'   A field's `enum` contains its allowed values; `enum_ignore_case` is present
+#'   when the model explicitly sets the option. The default comparison for
+#'   strings and email addresses ignores case.
 #'   Use [`form_definition()`][form.model::form_definition] for the original declarations.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # List the worksheet names in workbook order.
 #' names(get_form_sheets(model_definition))
 #' @export
@@ -278,6 +281,14 @@ get_form_sheets <- function(model) {
   sheets <- form_definition(model)$sheets
   for (name in names(sheets)) {
     fields <- sheets[[name]]$fields
+    sheets[[name]]$fields <- lapply(fields, function(field) {
+      enum <- field$enum
+      if (!is.null(names(enum))) {
+        field$enum <- enum$values
+        field$enum_ignore_case <- enum$ignore_case
+      }
+      field
+    })
     if (sheets[[name]]$layout$kind == "table") {
       sheets[[name]]$layout$column_count <- length(fields)
     } else {
@@ -301,7 +312,7 @@ get_form_sheets <- function(model) {
 #'   `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the observation table layout.
 #' get_form_sheet_layout(model_definition, "Observations")
 #' @export
@@ -315,14 +326,13 @@ get_form_sheet_layout <- function(model, id) {
 #' Get the minimum worksheet dimensions described by a model
 #' @inheritParams get_form_sheet_layout
 #' @return A list with `row_count` and `column_count`. For a fixed-cell sheet,
-#'   they are the highest declared row and column, or zero when it has no fields.
-#'   For a table, `column_count` is the number of fields and `row_count` is its
-#'   declared row count or `NULL` when omitted.
+#'   they are the highest declared row and column.
+#'   For a table, `column_count` is the number of fields and `row_count` is `NULL`.
 #' @details These dimensions describe the declared layout. Unknown worksheets
 #'   raise a `model_form_error`.
 #' @seealso [get_form_sheet_layout()]
 #' @examples
-#' model <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' get_minimum_sheet_dimensions(model, "Metadata")
 #' @export
 get_minimum_sheet_dimensions <- function(model, id) {
@@ -339,7 +349,7 @@ get_minimum_sheet_dimensions <- function(model, id) {
 #'   Use [`form_definition()`][form.model::form_definition] for the original declarations.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the observation fields in workbook column order.
 #' get_form_fields(model_definition, sheet = "Observations")
 #' @export
@@ -379,7 +389,7 @@ get_form_fields <- function(model, sheet = NULL) {
 #' @return One definition as returned by [`get_form_fields()`][form.model::get_form_fields]. Unknown IDs raise `model_form_error`.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the allowed values for the observation unit.
 #' get_form_field(model_definition, "Observations.unit")$enum
 #' @export
@@ -398,7 +408,7 @@ get_form_field <- function(model, id) {
 #' @details The table IDs come from each field's `reference` property.
 #' @examples
 #' # Load the bundled survey model.
-#' model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+#' model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Inspect the catalogue and table requirements.
 #' get_form_catalogue_table_ids(model_definition)
 #' @export

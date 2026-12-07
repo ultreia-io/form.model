@@ -1,0 +1,248 @@
+---
+title: "04 - Create a form model"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{04 - Create a form model}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+In this guide, you’ll define a model for a fictional inventory workbook. The workbook uses `001` for a notebook, while the supplier calls it `SUP-17`. You’ll define the catalogues used by these two systems and write a mapping that produces the code the workbook expects.
+
+## 0. Prerequisites
+
+Before starting this guide, make sure:
+
+- You have installed `form.model` (see [Install and use](https://ultreia-io.github.io/form.model/index.html#install-and-use)).
+- You have an R session open to run the examples.
+- You have a text editor and a working directory for the files you’ll create.
+
+By the end of the guide, your working directory will contain these files:
+
+```text
+.
+├── form-model.yaml
+├── catalogues-configuration.yaml
+├── catalogues-sources.yaml
+├── catalogues/
+│   ├── inventory/
+│   │   ├── items.csv
+│   │   ├── catalogue.csv
+│   │   └── catalogue.yaml
+│   └── supplier/
+│       ├── items.csv
+│       ├── catalogue.csv
+│       └── catalogue.yaml
+├── catalogues-mapping.yaml
+└── item-codes.csv
+```
+
+You’ll write the top-level files as you go and copy the two catalogue folders from the package in step 3.
+
+## 1. Name the model
+
+> Give the workbook model a name and a version.
+
+Create `form-model.yaml` in your working directory. Start with the following lines:
+
+```yaml
+schema_version: "1.0.0"
+form:
+  id: inventory
+  version: "1.0.0"
+  kind: workbook
+```
+
+## 2. Describe the inventory sheet {#describe-the-first-worksheet}
+
+> Link the item code in column A to the inventory catalogue.
+
+The `Inventory` sheet has headers in row 1. Each subsequent row contains an item code in column A and a quantity in column B. Append this block to the same file, with `sheets:` aligned with `form:`.
+
+```yaml
+sheets:
+  Inventory:
+    layout: {kind: table, start_row: 2}
+    fields:
+      item_code:
+        type: string
+        reference: {catalogue: inventory, table: items, lookup: code}
+      quantity:
+        type: integer
+```
+
+The binding says where to find an inventory code. Its `string` type preserves the leading zeros in `"001"`.
+
+## 3. Define the catalogues
+
+> Describe the item tables and tell R where to find their records.
+
+The package includes two small local tables for this example. Here is how they identify the same item:
+
+| Catalogue | Table   | Search column | Value for a notebook |
+|-----------|---------|---------------|----------------------|
+| inventory | items   | code          | 001                  |
+| supplier  | items   | id            | SUP-17               |
+
+Create `catalogues-configuration.yaml` alongside your model. The `inventory` entry supplies the table and search column named in the field binding. The `supplier` entry describes the incoming identifiers.
+
+```yaml
+schema_version: "1.0.0"
+catalogues:
+  inventory:
+    tables:
+      items: code
+  supplier:
+    tables:
+      items: id
+```
+
+In R, copy the example catalogue directories into your working directory. Each contains the item records and the catalogue files used to verify them.
+
+```r
+file.copy(
+  system.file(
+    "examples/inventory/catalogues",
+    package = "form.model",
+    mustWork = TRUE
+  ),
+  to = ".",
+  recursive = TRUE
+)
+```
+
+Create `catalogues-sources.yaml` in the same working directory. Each path is relative to this file.
+
+```yaml
+schema_version: "1.0.0"
+catalogues:
+  inventory:
+    url: catalogues/inventory
+  supplier:
+    url: catalogues/supplier
+```
+
+## 4. Check the field binding
+
+> Check that the item code in the model can find the notebook in the inventory catalogue.
+
+Load the package.
+
+```r
+library(form.model)
+```
+
+Read your workbook model.
+
+```r
+inventory_form_model <- read_form_model("form-model.yaml")
+```
+
+Read the catalogue definitions and sources together.
+
+```r
+item_catalogues_configuration <- read_catalogues_configuration(
+  "catalogues-configuration.yaml",
+  sources_path = "catalogues-sources.yaml"
+)
+```
+
+Prepare the lookup declared on `Inventory.item_code`.
+
+```r
+inventory_form_catalogues <- prepare_form_catalogue_lookups(
+  inventory_form_model,
+  item_catalogues_configuration
+)
+```
+
+Select the lookup for the item code.
+
+```r
+inventory_items <- inventory_form_catalogues$references[["inventory/items/code"]]
+```
+
+Find the rows for code `"001"`. There is one search value, so its matching row indices are in the first list element.
+
+```r
+inventory_row_indices <- find_matching_row_indices(
+  inventory_items,
+  "001"
+)[[1]]
+```
+
+Display the item name.
+
+```r
+inventory_items$data$name[inventory_row_indices]
+```
+
+```text
+[1] "Notebook"
+```
+
+## 5. Map the supplier ID to the workbook code
+
+> Tell R which inventory code to use when the supplier sends `SUP-17`.
+
+Save these pairs in `item-codes.csv` in your working directory. The first column holds supplier IDs and the second holds inventory codes.
+
+```csv
+source_value,target_value
+SUP-17,001
+SUP-23,002
+```
+
+Create `catalogues-mapping.yaml` beside the CSV. Both catalogues belong to the same configuration, which we’ll call `items` in R. The mapping reads from `supplier`, translates through the CSV and checks the result against `inventory`.
+
+```yaml
+schema_version: "1.0.0"
+catalogues:
+  source: {configuration: items, catalogue: supplier, lookup: id}
+  target: {configuration: items, catalogue: inventory, lookup: code}
+mappings:
+  items:
+    source: {table: items}
+    file: item-codes.csv
+```
+
+Read the mapping file.
+
+```r
+item_mapping_configuration <- read_mapping_configuration(
+  "catalogues-mapping.yaml"
+)
+```
+
+Prepare the mapping using the catalogue configuration from step 4.
+
+```r
+supplier_to_inventory_mapping <- prepare_catalogue_mapping(
+  mapping = item_mapping_configuration,
+  configurations = list(items = item_catalogues_configuration)
+)
+```
+
+Translate the supplier’s ID.
+
+```r
+item_mapping_result <- map_catalogue_values(
+  prepared = supplier_to_inventory_mapping,
+  target = "items",
+  values = "SUP-17"
+)
+```
+
+Display the workbook code.
+
+```r
+item_mapping_result$target_value
+```
+
+```text
+[1] "001"
+```
+
+## What’s next?
+
+Follow [Guide 01 - Use a form model](guide-01-use-form-model.html) to inspect the sheets and fields of your own model.

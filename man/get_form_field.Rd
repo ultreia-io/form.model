@@ -19,7 +19,7 @@ Get one field
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Inspect the allowed values for the observation unit.
 get_form_field(model_definition, "Observations.unit")$enum
 }

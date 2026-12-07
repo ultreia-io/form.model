@@ -41,7 +41,9 @@ No validation rules are run.
 }
 \examples{
 # Load the requested form model.
-form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+form_model_definition <- form.model::read_form_model(
+  "examples/survey/form-model.yaml", "form.model"
+)
 # Read the catalogue sources and lookup definitions.
 catalogue_directory <- system.file(
   "examples", "survey", "catalogues", "target", package = "form.model"

@@ -224,20 +224,18 @@ semantic_check <- function(d, add) {
     layout <- sheet$layout
     table <- layout$kind == "table"
     layout_path <- paste0("$.sheets.", sheet_name, ".layout")
+    if (!table && identical(d$form$kind, "tabular")) {
+      add(paste0(layout_path, ".kind"), "tabular models require a table layout")
+    }
     if (table && is.null(layout$start_row)) add(paste0(layout_path, ".start_row"), "table requires start_row")
-    if (!table) {
-      for (property in intersect(c("start_row", "row_count", "column_count"), names(layout))) {
-        add(paste0(layout_path, ".", property), "property requires a table layout")
-      }
-    }
-    if (table && !is.null(layout$row_count) && !is.null(layout$start_row) && layout$start_row > layout$row_count + 1) {
-      add(paste0(layout_path, ".start_row"), "start row exceeds sheet extent")
-    }
-    if (table && !is.null(layout$column_count) && layout$column_count != length(sheet$fields)) {
-      add(paste0(layout_path, ".column_count"), "column count differs from field count")
+    if (!table && !is.null(layout$start_row)) {
+      add(paste0(layout_path, ".start_row"), "property requires a table layout")
     }
     locations <- character()
     field_names <- names(sheet$fields)
+    if (!length(sheet$fields)) {
+      add(paste0("$.sheets.", sheet_name, ".fields"), "sheet must declare at least one field")
+    }
     if (!is.null(sheet$primary_key)) {
       key_path <- paste0("$.sheets.", sheet_name, ".primary_key")
       if (!table) add(key_path, "primary key requires a table layout")
@@ -290,6 +288,12 @@ semantic_check <- function(d, add) {
       field <- sheet$fields[[field_index]]
       field_path <- paste0("$.sheets.", sheet_name, ".fields.", field_name)
       constraints <- field
+      if (!table && isTRUE(constraints$unique)) {
+        add(paste0(field_path, ".unique"), "unique: true requires a table layout")
+      }
+      if (!is.null(constraints$reference) && !field$type %in% c("string", "email")) {
+        add(paste0(field_path, ".reference"), "reference requires a string or email field")
+      }
       if (!is.null(constraints$minimum) || !is.null(constraints$maximum)) {
         if (!field$type %in% c("integer", "number", "latitude", "longitude")) {
           add(field_path, "numeric bounds require a numeric field")
@@ -310,8 +314,14 @@ semantic_check <- function(d, add) {
           add(path, "maximum_field requires a numeric field")
         if (!maximum_field %in% field_names) {
           add(path, paste0("unknown field: ", maximum_field))
-        } else if (!sheet$fields[[maximum_field]]$type %in% numeric_types) {
-          add(path, "maximum_field must reference a numeric field")
+        } else {
+          bound_type <- sheet$fields[[maximum_field]]$type
+          if (!bound_type %in% numeric_types) {
+            add(path, "maximum_field must reference a numeric field")
+          } else if (field$type %in% numeric_types && !identical(field$type, bound_type)) {
+            add(path, paste0("maximum_field must reference a field of the same type (expected ",
+                             field$type, ", found ", bound_type, ")"))
+          }
         }
         if (maximum_field == field_name)
           add(path, "field cannot be its own maximum_field")
@@ -348,8 +358,15 @@ semantic_check <- function(d, add) {
           add(paste0(field_path, ".required_field"), "field cannot condition its own mandatory value")
         }
       }
-      values <- constraints$enum
-      labels <- if (length(values)) paste0(field_path, ".enum[", seq_along(values), "]") else character()
+      enum <- constraints$enum
+      if (!is.null(enum) && !field$type %in% c("string", "email", "integer", "number")) {
+        add(paste0(field_path, ".enum"), "enum requires a string, email, integer or number field")
+        enum <- NULL
+      }
+      expanded_enum <- !is.null(names(enum))
+      values <- if (expanded_enum) enum$values else enum
+      enum_path <- paste0(field_path, if (expanded_enum) ".enum.values" else ".enum")
+      labels <- if (length(values)) paste0(enum_path, "[", seq_along(values), "]") else character()
       for (j in seq_along(values)) {
         value <- values[[j]]
         if (!form_value_matches_type(value, field$type)) {
@@ -366,12 +383,9 @@ semantic_check <- function(d, add) {
         }
       }
       equal <- function(x, y) isTRUE(all.equal(x, y, check.attributes = FALSE))
-      if (!is.null(constraints$enum)) {
-        for (j in seq_along(constraints$enum)) {
-          if (j > 1L && any(vapply(constraints$enum[seq_len(j - 1L)], equal,
-                                  logical(1), y = constraints$enum[[j]]))) {
-            add(paste0(field_path, ".enum[", j, "]"), "duplicate enum value")
-          }
+      for (j in seq_along(values)) {
+        if (j > 1L && any(vapply(values[seq_len(j - 1L)], equal, logical(1), y = values[[j]]))) {
+          add(labels[[j]], "duplicate enum value")
         }
       }
       if (table && !is.null(field$location)) {

@@ -45,7 +45,7 @@ Preparation does not require every source value to have a correspondence.
 \examples{
 local({
   directory <- system.file("examples", "survey", package = "form.model")
-  mapping <- read_mapping_configuration(file.path(directory, "mapping", "mapping.yaml"))
+  mapping <- read_mapping_configuration(file.path(directory, "mapping", "catalogues-mapping.yaml"))
   source <- read_catalogues_configuration(
     file.path(directory, "catalogues", "incoming", "catalogues-configuration.yaml"),
     sources_path = file.path(directory, "catalogues", "incoming", "catalogues-sources.yaml"))

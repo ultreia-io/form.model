@@ -1,3 +1,15 @@
+# form.model 0.10.0
+
+* Require a model kind: `workbook` or `tabular`.
+* Require at least one field per sheet.
+* Derive sheet dimensions from field declarations.
+* Support case-sensitive text enumerations.
+* Restrict catalogue bindings to `string` and `email` fields.
+* Require matching field types for `maximum_field`.
+* Save catalogue snapshots for one or more models with `write_form_catalogue_snapshot()`.
+* Rename the form and mapping schemas to `form-model-1.0.0.yaml` and `catalogues-mapping-1.0.0.yaml`.
+* Add three YAML specifications and four practical guides.
+
 # form.model 0.9.0
 
 * Derive required catalogue tables from field bindings. Remove the top-level `references` section from form models.
