@@ -20,5 +20,5 @@ Locate an installed resource
 }
 \examples{
 # Locate the installed survey definition.
-resolve_package_resource_path("examples/survey/form.yaml", "form.model")
+resolve_package_resource_path("examples/survey/form-model.yaml", "form.model")
 }

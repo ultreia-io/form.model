@@ -8,7 +8,7 @@ An S3 \code{mapping_configuration} is a named list of correspondences between tw
 }
 \section{Construction}{
 
-Use \code{\link[=read_mapping_configuration]{read_mapping_configuration()}} to read and validate \code{mapping.yaml}.
+Use \code{\link[=read_mapping_configuration]{read_mapping_configuration()}} to read and validate \code{catalogues-mapping.yaml}.
 
 Lookup defaults and returned properties are made explicit, and correspondence-file paths become absolute.
 

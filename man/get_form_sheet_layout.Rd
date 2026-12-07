@@ -21,7 +21,7 @@ Get a sheet layout
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Inspect the observation table layout.
 get_form_sheet_layout(model_definition, "Observations")
 }

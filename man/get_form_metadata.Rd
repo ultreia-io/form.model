@@ -10,14 +10,14 @@ get_form_metadata(model)
 \item{model}{A checked \code{form_model} from \code{\link[=read_form_model]{read_form_model()}} or \code{\link[=as_form_model]{as_form_model()}}.}
 }
 \value{
-A list with \code{form} and \code{schema_version}.
+A list with the declared \code{form} and \code{schema_version}.
 }
 \description{
 Get form identity and versions
 }
 \examples{
 # Load the bundled survey model.
-model_definition <- read_form_model("examples/survey/form.yaml", "form.model")
+model_definition <- read_form_model("examples/survey/form-model.yaml", "form.model")
 # Inspect the model identity and schema version.
 get_form_metadata(model_definition)
 }

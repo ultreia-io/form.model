@@ -16,6 +16,6 @@ A lowercase hexadecimal string representing the SHA-256 of the file bytes.
 Compute the SHA-256 checksum of a file
 }
 \examples{
-path <- resolve_package_resource_path("examples/survey/form.yaml", "form.model")
+path <- resolve_package_resource_path("examples/survey/form-model.yaml", "form.model")
 compute_file_sha256(path)
 }

@@ -24,6 +24,6 @@ Select an exact model version
 }
 \examples{
 # Select the survey definition with the exact requested version.
-select_form_model("examples/survey/form.yaml", "survey", "2026.2",
+select_form_model("examples/survey/form-model.yaml", "survey", "1.0.0",
                   package = "form.model")
 }
