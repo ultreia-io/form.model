@@ -1,32 +1,27 @@
----
-title: "Terminology"
-output: rmarkdown::html_vignette
-vignette: >
-  %\VignetteIndexEntry{Terminology}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8}
----
+# 01 - Terminology
 
 These terms describe form models, catalogues and catalogue mappings.
 
 ## Main concepts
 
-| Term       | Meaning                                                                                           |
-|------------|---------------------------------------------------------------------------------------------------|
-| Form       | An Excel workbook used to collect data.                                                           |
-| Form model | A versioned YAML definition of a form’s sheets, fields, layout and constraints.                   |
-| Consumer   | A package, tool or application using a form model to import, export, validate or transform forms. |
+| Term       | Meaning                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Form       | A structured collection of data, such as an Excel workbook or a set of tables extracted from a database. |
+| Form model | A versioned YAML definition of the expected sheets, fields, layouts and constraints.                     |
+| Consumer   | A package, tool or application that uses a form model to import, export, validate or transform data.     |
 
 ## Form model definition
 
 ### Structure
 
-| Term   | Meaning                                                                              |
-|--------|--------------------------------------------------------------------------------------|
-| Sheet  | A worksheet within a form, containing fixed cells or repeated records.               |
-| Field  | A named item of data with a declared type and a position in the form.                |
-| Record | One row of related field values in a sheet with a table layout.                      |
-| Layout | The arrangement of fields at fixed cell addresses or in ordered table columns. |
+| Term                        | Meaning                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workbook model (`workbook`) | Describes an Excel workbook. Its sheets can use fixed cells or tables.                                                                         |
+| Tabular model (`tabular`)   | Describes data arranged in tables, such as database extracts or CSV files.                                                                     |
+| Sheet                       | A named entry in the model that represents an Excel worksheet or a table.                                                                      |
+| Field                       | A named item of data with a declared type. It occupies a fixed cell in a `cells` sheet or a column in a `table` sheet.                         |
+| Record                      | One row of related field values in a `table` sheet.                                                                                            |
+| Layout                      | The arrangement of field values in a sheet. A fixed-cell layout uses cell addresses. A table layout uses ordered columns and a first data row. |
 
 ### Validation declarations
 
@@ -81,7 +76,7 @@ Catalogue aliases belong to individual lookups; correspondences belong to the ma
 
 DIRECT and REBOUND describe the resolution behaviour; the YAML has no `mode` field.
 
-See the [mapping guide](mapping.html) for the configuration and runnable survey examples.
+See the [mapping guide](https://ultreia-io.github.io/form.model/articles/guide-03-use-catalogue-mappings.html) for the configuration and runnable survey examples.
 
 ## R object classes
 
@@ -101,7 +96,7 @@ The package uses these classes for checked form models, catalogues and mappings.
 See `read_form_model()` and `check_form_model()` for form model classes.
 Catalogue and mapping classes have help pages named `<class>-class`.
 
-```{r class-help, eval=FALSE}
+```r
 # Open the help page for prepared catalogue mappings.
 help("prepared_catalogue_mapping-class", package = "form.model")
 ```

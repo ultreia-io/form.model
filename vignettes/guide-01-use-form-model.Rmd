@@ -1,0 +1,85 @@
+---
+title: "01 - Use a form model"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{01 - Use a form model}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+In this guide, we’ll load the bundled survey model, find a sheet and locate one of its fields in Excel.
+
+## 0. Prerequisites
+
+Before starting this guide, make sure:
+
+- You have installed `form.model` (see [Install and use](https://ultreia-io.github.io/form.model/index.html#install-and-use)).
+- You have an R session open to run the examples.
+
+You can follow the guide entirely in R. To see the example in Excel as well, open the survey workbook.
+
+```{r workbook-download, echo=FALSE, results="asis"}
+if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
+  cat("[Download the survey workbook](../examples/survey/form.xlsx)\n\n")
+} else {
+  cat("The installed package includes the workbook at `examples/survey/form.xlsx`.\n\n")
+}
+```
+
+## 1. Load the survey model
+
+> Read the YAML model supplied with the package.
+
+Load `form.model` in your R session.
+
+```{r load-package}
+library(form.model)
+```
+
+Read the packaged survey model.
+
+```{r load-survey}
+model <- read_form_model("examples/survey/form-model.yaml", package = "form.model")
+```
+
+Check the model’s identity.
+
+```{r survey-identity}
+get_form_metadata(model)$form
+```
+
+The result gives the model ID `survey`, version `1.0.0` and kind `workbook`.
+
+## 2. Find a sheet {#find-a-worksheet}
+
+> Find the sheet that contains the survey observations.
+
+List the sheets declared in the model.
+
+```{r survey-sheets}
+names(get_form_sheets(model))
+```
+
+Inspect the layout of `Observations`.
+
+```{r observation-layout}
+get_form_sheet_layout(model, id = "Observations")[c("kind", "start_row")]
+```
+
+`Observations` is a sheet with a `table` layout. Its data starts on Excel row 6.
+
+## 3. Locate a field
+
+> Find which Excel column holds the observation unit.
+
+Inspect the `unit` field on `Observations`.
+
+```{r unit-field}
+get_form_field(model, id = "Observations.unit")[c("type", "column")]
+```
+
+The field stores text in column 4, which is column D in Excel.
+
+## What’s next?
+
+Read [Use catalogues with a form](guide-02-use-catalogues.html) to find catalogue records for the survey form.

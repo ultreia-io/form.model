@@ -26,7 +26,9 @@ No catalogue rows are loaded. Unknown table or lookup names fail immediately.
 }
 \examples{
 # Load the requested form model.
-form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+form_model_definition <- form.model::read_form_model(
+  "examples/survey/form-model.yaml", "form.model"
+)
 # Read the named reference lookup settings.
 catalogue_directory <- system.file(
   "examples", "survey", "catalogues", "target", package = "form.model"

@@ -23,7 +23,7 @@ reference:
     contents: [catalogue_configuration-class, catalogue_source-class, lookup_index-class, mapping_configuration-class, prepared_catalogue_mapping-class]
   - title: Catalogue configuration and retrieval
     contents: [read_catalogues_configuration_schema, read_catalogues_sources_schema, read_catalogues_configuration,
-      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration, write_catalogue_snapshot,
+      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration, write_form_catalogue_snapshot, write_catalogue_snapshot,
       create_catalogue_source, print.catalogue_source, read_catalogue_manifest, load_catalogue_tables, prepare_form_catalogue_lookups]
   - title: Lookups
     contents: [resolve_form_catalogue_lookups, build_lookup_index, find_matching_row_indices]
@@ -31,38 +31,42 @@ reference:
     contents: [read_mapping_schema, read_mapping_configuration, resolve_mapping_lookups, prepare_catalogue_mapping, map_catalogue_values]
 articles:
   - title: Guides
-    navbar: Guides
-    contents: [terminology, form.model, model-authoring, model-specification, downstream-packages, catalogues, remote-catalogues, mapping, resources]
+    contents: [guide-01-use-form-model, guide-02-use-catalogues, guide-03-use-catalogue-mappings, guide-04-create-form-model]
 navbar:
   structure:
-    left: [intro, reference, articles, news, coverage, community]
+    left: [docs, guides, reference, news, coverage, community]
     right: [search, github, lightswitch]
   components:
-    articles:
-      text: Articles
+    docs:
+      text: Docs
       menu:
-        - text: Terminology
-          href: articles/terminology.html
-        - text: Authoring model definitions
-          href: articles/model-authoring.html
-        - text: Model specification
-          href: articles/model-specification.html
-        - text: Distributing models in a downstream package
-          href: articles/downstream-packages.html
-        - text: Work with catalogues
-          href: articles/catalogues.html
-        - text: Use remote catalogue sources
-          href: articles/remote-catalogues.html
-        - text: Catalogue mapping contract
-          href: articles/mapping.html
-        - text: Package resources
-          href: articles/resources.html
+        - text: 01 - Terminology
+          href: 01-terminology.html
+        - text: 02 - Form model reference
+          href: 02-form-model.html
+        - text: 03 - Catalogue reference
+          href: 03-catalogues.html
+        - text: 04 - Catalogue mapping reference
+          href: 04-catalogues-mapping.html
+        - text: 05 - Example files and schemas
+          href: 05-example-files-and-schemas.html
+    guides:
+      text: Guides
+      menu:
+        - text: 01 - Use a form model
+          href: articles/guide-01-use-form-model.html
+        - text: 02 - Use catalogues with a form
+          href: articles/guide-02-use-catalogues.html
+        - text: 03 - Use catalogue mappings
+          href: articles/guide-03-use-catalogue-mappings.html
+        - text: 04 - Create a form model
+          href: articles/guide-04-create-form-model.html
+    reference:
+      text: R API
+      href: reference/index.html
     coverage:
       text: Coverage
       href: https://app.codecov.io/gh/ultreia-io/form.model
-    intro:
-      text: Getting started
-      href: articles/form.model.html
     community:
       text: Community
       menu:
@@ -88,3 +92,40 @@ footer:
     company: "[ultreia.io](https://ultreia.io/)"
     copyright: "· © 2026"
     license: "· [License: LGPL-2.1](https://github.com/ultreia-io/form.model/blob/main/LICENSE)"
+redirects:
+  - [articles/form.model.html, articles/guide-01-use-form-model.html]
+  - [articles/model-authoring.html, articles/guide-04-create-form-model.html]
+  - [articles/catalogues.html, articles/guide-02-use-catalogues.html]
+  - [articles/remote-catalogues.html, articles/guide-02-use-catalogues.html#use-remote-sources]
+  - [articles/mapping.html, articles/guide-03-use-catalogue-mappings.html]
+  - [articles/resources.html, 05-example-files-and-schemas.html]
+  - [articles/guide-04-catalogues.html, articles/guide-02-use-catalogues.html]
+  - [articles/guide-05-remote-catalogues.html, articles/guide-02-use-catalogues.html#use-remote-sources]
+  - [articles/guide-06-mapping.html, articles/guide-03-use-catalogue-mappings.html]
+  - [articles/guide-07-example-files-and-schemas.html, 05-example-files-and-schemas.html]
+  - [articles/guide-06-example-files-and-schemas.html, 05-example-files-and-schemas.html]
+  - [terminology.html, 01-terminology.html]
+  - [model-specification.html, 02-form-model.html]
+  - [catalogue-specification.html, 03-catalogues.html]
+  - [mapping-specification.html, 04-catalogues-mapping.html]
+  - [example-files-and-schemas.html, 05-example-files-and-schemas.html]
+  - [doc-01-terminology.html, 01-terminology.html]
+  - [doc-02-model-specification.html, 02-form-model.html]
+  - [doc-03-catalogue-specification.html, 03-catalogues.html]
+  - [doc-04-mapping-specification.html, 04-catalogues-mapping.html]
+  - [doc-05-example-files-and-schemas.html, 05-example-files-and-schemas.html]
+  - [articles/guide-01-getting-started.html, articles/guide-01-use-form-model.html]
+  - [articles/guide-02-model-authoring.html, articles/guide-04-create-form-model.html]
+  - [articles/guide-03-catalogues.html, articles/guide-02-use-catalogues.html]
+  - [articles/guide-04-remote-catalogues.html, articles/guide-02-use-catalogues.html#use-remote-sources]
+  - [articles/guide-05-mapping.html, articles/guide-03-use-catalogue-mappings.html]
+  - [03-catalogues-configuration.html, 03-catalogues.html]
+  - [articles/01-getting-started.html, articles/guide-01-use-form-model.html]
+  - [articles/03-catalogues.html, articles/guide-02-use-catalogues.html]
+  - [articles/05-mapping.html, articles/guide-03-use-catalogue-mappings.html]
+  - [articles/02-model-authoring.html, articles/guide-04-create-form-model.html]
+  - [articles/04-remote-catalogues.html, articles/guide-02-use-catalogues.html#use-remote-sources]
+  - [articles/01-use-form-model.html, articles/guide-01-use-form-model.html]
+  - [articles/02-use-catalogues.html, articles/guide-02-use-catalogues.html]
+  - [articles/03-use-catalogue-mappings.html, articles/guide-03-use-catalogue-mappings.html]
+  - [articles/04-create-form-model.html, articles/guide-04-create-form-model.html]

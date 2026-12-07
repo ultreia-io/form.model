@@ -1,0 +1,271 @@
+---
+title: "02 - Use catalogues with a form"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{02 - Use catalogues with a form}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Which station does the survey code `"001"` identify? In this guide, we’ll follow that code from the survey form to its record in the catalogue.
+
+## 0. Prerequisites {#prerequisites}
+
+Before starting this guide, make sure:
+
+- You have installed `form.model` (see [Install and use](https://ultreia-io.github.io/form.model/index.html#install-and-use)).
+- You have an R session open to run the examples.
+
+## 1. Load the survey model
+
+As in [Guide 01 - Use a form model](guide-01-use-form-model.html), load the package in your R session.
+
+```{r load-package}
+library(form.model)
+```
+
+Read the survey model.
+
+```{r load-survey}
+survey_model <- read_form_model(
+  "examples/survey/form-model.yaml",
+  "form.model"
+)
+```
+
+The `Observations.station` field uses the `code` column of the `stations` table in the `code_lists` catalogue. We’ll use it to find station `"001"`.
+
+## 2. Load the catalogues used by the form
+
+> Get the catalogue records that the survey model uses.
+
+The survey comes with two files:
+
+- `catalogues-configuration.yaml` describes the tables and how to search them.
+- `catalogues-sources.yaml` tells R where to find them. The survey uses local directories included in the package.
+
+Find the directory containing the survey’s catalogue files.
+
+```{r locate-survey-catalogues}
+survey_catalogues_directory <- system.file(
+  "examples",
+  "survey",
+  "catalogues",
+  "target",
+  package = "form.model",
+  mustWork = TRUE
+)
+```
+
+Locate the file that describes the tables and their lookups.
+
+```{r locate-catalogue-configuration}
+configuration_path <- file.path(
+  survey_catalogues_directory,
+  "catalogues-configuration.yaml"
+)
+```
+
+Locate the file that lists the catalogue sources.
+
+```{r locate-catalogue-sources}
+local_sources_path <- file.path(
+  survey_catalogues_directory,
+  "catalogues-sources.yaml"
+)
+```
+
+Read both files together.
+
+```{r read-catalogues}
+local_catalogues_configuration <- read_catalogues_configuration(
+  configuration_path,
+  sources_path = local_sources_path
+)
+```
+
+Load the tables and prepare the searches declared by the survey model.
+
+```{r prepare-catalogues}
+local_form_catalogues <- prepare_form_catalogue_lookups(
+  survey_model,
+  local_catalogues_configuration
+)
+```
+
+## 3. Find a station by its code
+
+> Read the station name that goes with code `"001"`.
+
+Select the station code lookup identified in step 1.
+
+```{r find-station}
+local_stations <- local_form_catalogues$references[[
+  "code_lists/stations/code"
+]]
+```
+
+Search for `"001"`. The quotes preserve the leading zeros.
+
+The function returns one list element per search value. Here we search for a single code, so `[[1]]` retrieves all row indices that match `"001"`.
+
+```{r match-station-code}
+local_station_row_indices <- find_matching_row_indices(
+  local_stations,
+  "001"
+)[[1]]
+```
+
+Display the code and name of the matching station.
+
+```{r show-station}
+local_stations$data[
+  local_station_row_indices,
+  c(
+    "code",
+    "name"
+  ),
+  drop = FALSE
+]
+```
+
+Code `"001"` identifies **North station**.
+
+## 4. Use a remote source {#use-remote-sources}
+
+> Find the same station using the survey catalogues hosted online.
+
+Save the following as `catalogues-sources.yaml` in your working directory.
+
+```yaml
+schema_version: "1.0.0"
+catalogues:
+  code_lists:
+    url: https://ultreia-io.github.io/form.model/examples/survey/catalogues/target/code_lists/
+  registries:
+    url: https://ultreia-io.github.io/form.model/examples/survey/catalogues/target/registries/
+```
+
+Read the same catalogue configuration with your new sources file.
+
+```{r remote-survey, eval=FALSE}
+remote_catalogues_configuration <- read_catalogues_configuration(
+  configuration_path,
+  sources_path = "catalogues-sources.yaml"
+)
+```
+
+Prepare the searches using the hosted catalogues.
+
+```{r prepare-remote-catalogues, eval=FALSE}
+remote_form_catalogues <- prepare_form_catalogue_lookups(
+  survey_model,
+  remote_catalogues_configuration
+)
+```
+
+Select the station code lookup from the hosted catalogues.
+
+```{r select-remote-stations, eval=FALSE}
+remote_stations <- remote_form_catalogues$references[[
+  "code_lists/stations/code"
+]]
+```
+
+Find the matching row in the hosted catalogue.
+
+```{r match-remote-station, eval=FALSE}
+remote_station_row_indices <- find_matching_row_indices(
+  remote_stations,
+  "001"
+)[[1]]
+```
+
+Display the station code and name.
+
+```{r show-remote-station, eval=FALSE}
+remote_stations$data[
+  remote_station_row_indices,
+  c(
+    "code",
+    "name"
+  ),
+  drop = FALSE
+]
+```
+
+The hosted catalogue also returns **North station** for `"001"`.
+
+## 5. Save and reuse a catalogue snapshot {#save-and-reuse-a-catalogue-snapshot}
+
+> Keep a local copy so you can repeat the search later, even if the hosted catalogues change.
+
+This optional step uses the hosted catalogues you loaded in step 4.
+
+### Save the snapshot
+
+Save the tables, aliases and lookup settings in a new folder called `survey-snapshot`. With `offline = TRUE`, R copies the files downloaded in step 4, so the snapshot contains the data you just searched.
+
+```{r save-survey-snapshot, eval=FALSE}
+write_form_catalogue_snapshot(
+  model = survey_model,
+  configuration = remote_catalogues_configuration,
+  directory = "survey-snapshot",
+  offline = TRUE
+)
+```
+
+### Find the station again
+
+Read the settings from the snapshot folder. Its sources point to the saved tables, so this search runs entirely on your computer.
+
+```{r search-survey-snapshot, eval=FALSE}
+snapshot_settings <- read_catalogues_snapshot_configuration(
+  "survey-snapshot"
+)
+```
+
+Prepare the searches using the saved settings.
+
+```{r prepare-snapshot-searches, eval=FALSE}
+snapshot_catalogues <- prepare_form_catalogue_lookups(
+  survey_model,
+  snapshot_settings
+)
+```
+
+Select the station code lookup in the snapshot.
+
+```{r select-snapshot-stations, eval=FALSE}
+snapshot_stations <- snapshot_catalogues$references[[
+  "code_lists/stations/code"
+]]
+```
+
+Find the row for the same station code.
+
+```{r match-snapshot-station, eval=FALSE}
+snapshot_station_row_indices <- find_matching_row_indices(
+  snapshot_stations,
+  "001"
+)[[1]]
+```
+
+Display the saved code and station name.
+
+```{r show-snapshot-station, eval=FALSE}
+snapshot_stations$data[
+  snapshot_station_row_indices,
+  c(
+    "code",
+    "name"
+  ),
+  drop = FALSE
+]
+```
+
+The snapshot returns **North station** for `"001"`.
+
+## What’s next?
+
+Continue with [Use catalogue mappings](guide-03-use-catalogue-mappings.html) to translate values between the survey catalogues.

@@ -12,84 +12,98 @@
 
 ## About this project
 
-> `form.model` gives R packages shared definitions and reference data for the Excel forms they work with.
+> `form.model` gives R packages a shared way to describe data structures, such as Excel worksheets and database tables, and link their fields to reference catalogues.
 
-Read the [Terminology](https://ultreia-io.github.io/form.model/articles/terminology.html) for the concepts used throughout this documentation.
+Read the [Terminology](https://ultreia-io.github.io/form.model/01-terminology.html) for the concepts used throughout this documentation.
 
-A **form** is an Excel workbook used to collect data. Its **form model** describes the expected structure and rules in YAML.
+## Forms
 
-A form model defines:
+A **form model** is a versioned YAML definition. A `workbook` model describes an Excel workbook. A `tabular` model describes data arranged in tables, such as a database extract or a set of CSV files.
 
-- The sheets, their order, and the positions of fixed cells or repeated data rows.
-- The fields, their types, required values and constraints.
-- The keys that identify records and connect related sheets.
-- The catalogue tables and named lookups required by reference fields.
+Both kinds describe the following.
 
-The package loads these definitions, checks their consistency, and exposes them through a common R API.
+- The sheets and the fields they contain.
+- Field types, required values and constraints.
+- The keys that identify records and link related sheets.
+- The catalogue lookups used by individual fields.
+- The layout of each sheet, including fixed cell addresses or the first data row and the order of columns.
 
-A form model has an identity and version, so applications can explicitly select the definition for a particular form.
+The package checks these definitions and exposes them through a common R API. Applications can load a local model and select it by its identity and version.
 
-Consumers share the form model instead of each maintaining their own description of the form.
+For example, an exporter can use a `tabular` model for the tables it reads from a database and a `workbook` model for the Excel file it writes.
+
+The guides use an Excel survey workbook for their examples.
+
+Explore the [form model specification](https://ultreia-io.github.io/form.model/02-form-model.html).
 
 ## Catalogues
 
-Catalogue configurations describe where to retrieve the tables, how to authenticate and how each lookup matches text.
-`prepare_form_catalogue_lookups()` loads the tables required by a form model, verifies their checksums and prepares lookups with catalogue-owned aliases.
-Verified files can be reused offline.
+A **catalogue** is a named collection of tables used to look up codes or records.
 
-Catalogue mappings translate values between independently configured catalogues using explicit correspondences or shared properties.
+The configuration file names the tables and defines how each lookup matches values. The sources file specifies where to retrieve the catalogues and how to connect to them. The package verifies the downloaded files so they can be reused offline.
 
-Consumers supply their own form models and catalogue configurations. Loading a form model works offline.
+Explore the [catalogue specification](https://ultreia-io.github.io/form.model/03-catalogues.html).
+
+## Mapping
+
+A **mapping** defines how to translate values from a source catalogue into values in a target catalogue.
+
+A mapping can follow an explicit correspondence, match records through a shared property or look up the original value directly in the target catalogue.
+
+Explore the [catalogue mapping specification](https://ultreia-io.github.io/form.model/04-catalogues-mapping.html).
+
+## Design principles
+
+- **Model-driven architecture** — Tools use shared YAML definitions to describe data structures, lookups and mappings.
+- **Convention over configuration** — Default values and shorthand keep YAML definitions concise.
+- **Schema validation** — Versioned schemas define which properties are required and which values they accept. Diagnostics point to invalid declarations.
+
+## Install and use
+
+Install `form.model` from CRAN when the release is available there.
+
+```r
+install.packages("form.model")
+```
+
+To install from GitHub, use `pak`. Install it first if you don’t already have it.
+
+```r
+install.packages("pak")
+```
+
+To install the latest release from GitHub, use this command.
+
+```r
+pak::pkg_install("ultreia-io/form.model@*release")
+```
+
+To try the development version, use the `develop` branch.
+
+```r
+pak::pkg_install("ultreia-io/form.model@develop")
+```
+
+Load `form.model` at the start of each R session where you use it.
+
+```r
+library(form.model)
+```
+
+## Guides
+
+- [01 - Use a form model](https://ultreia-io.github.io/form.model/articles/guide-01-use-form-model.html) — load the survey model and find a sheet and a field.
+- [02 - Use catalogues with a form](https://ultreia-io.github.io/form.model/articles/guide-02-use-catalogues.html) — search the survey catalogues and configure remote sources.
+- [03 - Use catalogue mappings](https://ultreia-io.github.io/form.model/articles/guide-03-use-catalogue-mappings.html) — translate values between the two survey catalogues.
+- [04 - Create a form model](https://ultreia-io.github.io/form.model/articles/guide-04-create-form-model.html) — write and check a model for your own workbook.
+
+- [API
+  reference](https://ultreia-io.github.io/form.model/reference/index.html)
+- [Contributing](https://ultreia-io.github.io/form.model/CONTRIBUTING.html) and [maintenance](https://ultreia-io.github.io/form.model/DEVELOPMENT.html)
+
+Download the [example files and schemas](https://ultreia-io.github.io/form.model/05-example-files-and-schemas.html).
 
 ## Related packages
 
 - [form.validation](https://github.com/ultreia-io/form.validation) validates submitted data against form models and references.
 - [form.tools](https://github.com/ultreia-io/form.tools) splits forms using form model layouts and keys.
-
-## Installation
-
-Install the latest version available on CRAN:
-
-``` r
-# Install form.model from CRAN.
-install.packages("form.model")
-```
-
-Alternatively, install the latest GitHub release:
-
-``` r
-# Install the package installer once.
-install.packages("pak")
-# Install the latest released form.model package.
-pak::pak("ultreia-io/form.model@*release")
-```
-
-`pak` downloads the package and installs its dependencies automatically.
-
-For the development version:
-
-``` r
-# Install form.model from the development branch.
-pak::pak("ultreia-io/form.model@develop")
-```
-
-## Getting started
-
-Follow the [Getting started guide](https://ultreia-io.github.io/form.model/articles/form.model.html)
-to load a form model, inspect its fields and diagnose invalid definitions.
-
-The guide includes downloads of the YAML definition, populated form and empty form.
-
-## Guides
-
-- [Work with catalogues](https://ultreia-io.github.io/form.model/articles/catalogues.html)
-- [Catalogue mapping contract](https://ultreia-io.github.io/form.model/articles/mapping.html)
-- [Package resources](https://ultreia-io.github.io/form.model/articles/resources.html)
-
-- [Model authoring and schema
-  dialect](https://ultreia-io.github.io/form.model/articles/model-authoring.html)
-- [Downstream package
-  integration](https://ultreia-io.github.io/form.model/articles/downstream-packages.html)
-- [API
-  reference](https://ultreia-io.github.io/form.model/reference/index.html)
-- [Contributing](https://ultreia-io.github.io/form.model/CONTRIBUTING.html) and [maintenance](https://ultreia-io.github.io/form.model/DEVELOPMENT.html)

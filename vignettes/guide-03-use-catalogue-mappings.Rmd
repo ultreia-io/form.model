@@ -1,0 +1,150 @@
+---
+title: "03 - Use catalogue mappings"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{03 - Use catalogue mappings}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+In guide 02, the survey used `"001"` for North station. An incoming system calls the same station `"station-north"`. In this guide, you’ll use a catalogue mapping to find the survey code for that incoming ID.
+
+## 0. Prerequisites {#prerequisites}
+
+Before starting this guide, make sure:
+
+- You have installed `form.model` (see [Install and use](https://ultreia-io.github.io/form.model/index.html#install-and-use)).
+- You have an R session open to run the examples.
+- You know how to find a value in a catalogue (see [Guide 02 - Use catalogues with a form](guide-02-use-catalogues.html)).
+
+## 1. Identify the source and target {#one-survey-two-catalogues}
+
+> The source supplies the incoming ID. The target supplies the code the survey expects.
+
+Load the package in R.
+
+```{r load-package}
+library(form.model)
+```
+
+Locate the survey files included with the package. Both catalogues and the mapping are available locally.
+
+```{r survey-directory}
+survey_directory <- system.file(
+  "examples",
+  "survey",
+  package = "form.model",
+  mustWork = TRUE
+)
+```
+
+Find the source catalogue directory.
+
+```{r source-directory}
+source_catalogue_directory <- file.path(
+  survey_directory,
+  "catalogues",
+  "incoming"
+)
+```
+
+Read the source catalogue configuration and its sources.
+
+```{r source-configuration}
+source_catalogues_configuration <- read_catalogues_configuration(
+  file.path(
+    source_catalogue_directory,
+    "catalogues-configuration.yaml"
+  ),
+  sources_path = file.path(
+    source_catalogue_directory,
+    "catalogues-sources.yaml"
+  )
+)
+```
+
+Find the target catalogue directory.
+
+```{r target-directory}
+target_catalogue_directory <- file.path(
+  survey_directory,
+  "catalogues",
+  "target"
+)
+```
+
+Read the target catalogue configuration and its sources.
+
+```{r target-configuration}
+target_catalogues_configuration <- read_catalogues_configuration(
+  file.path(
+    target_catalogue_directory,
+    "catalogues-configuration.yaml"
+  ),
+  sources_path = file.path(
+    target_catalogue_directory,
+    "catalogues-sources.yaml"
+  )
+)
+```
+
+## 2. Prepare the station mapping {#read-and-prepare-the-mapping}
+
+> The survey mapping pairs incoming station IDs with survey codes in a correspondence file.
+
+Read the mapping supplied with the survey.
+
+```{r survey-mapping}
+survey_mapping_configuration <- read_mapping_configuration(
+  file.path(
+    survey_directory,
+    "mapping",
+    "catalogues-mapping.yaml"
+  )
+)
+```
+
+Prepare the station mapping. The names `source` and `target` match the two configurations named in the mapping file.
+
+```{r prepare-station-mapping}
+station_mapping <- prepare_catalogue_mapping(
+  mapping = survey_mapping_configuration,
+  configurations = list(
+    source = source_catalogues_configuration,
+    target = target_catalogues_configuration
+  ),
+  targets = "stations"
+)
+```
+
+## 3. Find the survey code {#successful-correspondences}
+
+> Translate the incoming station ID and check the result.
+
+Look up `"station-north"` in the station mapping.
+
+```{r translate-station}
+station_mapping_result <- map_catalogue_values(
+  prepared = station_mapping,
+  target = "stations",
+  values = "station-north"
+)
+```
+
+Display the incoming ID, the survey code and the outcome.
+
+```{r show-station-code}
+station_mapping_result[c(
+  "source_value",
+  "target_value",
+  "status"
+)]
+```
+
+The status `resolved` means the mapping found one target value. For `"station-north"`, the survey code is `"001"`, including both leading zeros.
+
+For other ways to match records and the meaning of unresolved results, see the [Catalogue mapping reference](https://ultreia-io.github.io/form.model/04-catalogues-mapping.html).
+
+## What’s next?
+
+Follow [Guide 04 - Create a form model](guide-04-create-form-model.html) to write and check a model for your own workbook.
