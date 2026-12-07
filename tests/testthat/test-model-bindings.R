@@ -1,5 +1,5 @@
 test_that("missing lookup definitions fail before retrieving tables", {
-  form_model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+  form_model <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
   for (missing in c("catalogue", "table", "lookup")) local({
     catalogue_configuration <- read_survey_catalogues()
     if (missing == "catalogue") catalogue_configuration$catalogues$code_lists <- NULL
@@ -12,7 +12,7 @@ test_that("missing lookup definitions fail before retrieving tables", {
 })
 
 test_that("missing table columns produce an explicit binding error", {
-  form_model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+  form_model <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
   catalogue_configuration <- read_survey_catalogues()
   cache_directory <- withr::local_tempdir()
   for (catalogue in names(catalogue_configuration$catalogues))
@@ -29,7 +29,7 @@ test_that("missing table columns produce an explicit binding error", {
 
 test_that("forms without references need no catalogue retrieval", {
   form_definition <- form.model::form_definition(
-    form.model::read_form_model("examples/survey/form.yaml", "form.model"))
+    form.model::read_form_model("examples/survey/form-model.yaml", "form.model"))
   for (sheet in names(form_definition$sheets))
     for (field in names(form_definition$sheets[[sheet]]$fields))
       form_definition$sheets[[sheet]]$fields[[field]]$reference <- NULL
@@ -68,7 +68,7 @@ test_that("table requirements are grouped by catalogue and deduplicated across l
   definition <- form_definition(example_model())
   definition$sheets$Metadata$fields$comment$reference <- list(
     catalogue = "code_lists", table = "stations", lookup = "label")
-  definition$sheets$Observations$fields$count$reference <- list(
+  definition$sheets$Observations$fields$unit$reference <- list(
     catalogue = "registries", table = "stations", lookup = "id")
   model <- as_form_model(definition)
   expect_identical(get_form_catalogue_table_ids(model),

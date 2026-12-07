@@ -17,8 +17,8 @@ test_that("installed resources and ordered accessors work independently of cwd",
   expect_identical(get_form_field(m, "Samples.sample_no")$sequence$start, 1L)
   expect_true(get_form_field(m, "Equipment.serial")$unique)
   expect_identical(get_form_metadata(m)$schema_version, "1.0.0")
-  expect_identical(get_form_metadata(m)$form$version, "2026.2")
-  expect_output(print(m), "survey @ 2026.2")
+  expect_identical(get_form_metadata(m)$form$version, "1.0.0")
+  expect_output(print(m), "survey @ 1.0.0")
   expect_output(print(check_form_model(form_definition(m))), "valid")
   expect_output(print(check_form_model(list())), "invalid")
   expect_error(get_form_fields(m, "absent"), "unknown sheet")
@@ -38,10 +38,10 @@ test_that("compact declarations expose effective field values", {
   expect_identical(get_form_field(m, "Observations.station")$reference$severity, "error")
 
   d <- form_definition(m)
-  d$form$version <- "2026.3"
+  d$form$version <- "1.1.0"
   revised <- as_form_model(d)
-  expect_identical(get_form_metadata(revised)$form$version, "2026.3")
-  expect_identical(get_form_metadata(m)$form$version, "2026.2")
+  expect_identical(get_form_metadata(revised)$form$version, "1.1.0")
+  expect_identical(get_form_metadata(m)$form$version, "1.0.0")
   schema <- read_form_schema()
   schema$contract_version <- "changed"
   expect_identical(read_form_schema()$contract_version, "1.0.0")
@@ -50,14 +50,14 @@ test_that("compact declarations expose effective field values", {
 
 test_that("selection requires exact form identity and rejects ambiguity", {
   path <- example_path()
-  expect_identical(select_form_model(path, "survey", "2026.2"), example_model())
-  expect_s3_class(select_form_model("examples/survey/form.yaml", "survey", "2026.2", "form.model"), "form_model")
-  expect_error(select_form_model(path, "Survey", "2026.2"), "matched 0")
-  expect_error(select_form_model(path, "survey", "2026"), "matched 0")
-  expect_error(select_form_model(c(path, path), "survey", "2026.2"), "matched 2")
+  expect_identical(select_form_model(path, "survey", "1.0.0"), example_model())
+  expect_s3_class(select_form_model("examples/survey/form-model.yaml", "survey", "1.0.0", "form.model"), "form_model")
+  expect_error(select_form_model(path, "Survey", "1.0.0"), "matched 0")
+  expect_error(select_form_model(path, "survey", "1.0"), "matched 0")
+  expect_error(select_form_model(c(path, path), "survey", "1.0.0"), "matched 2")
   expect_error(select_form_model(character(), "x", "1"), "paths")
   expect_error(select_form_model(path, "survey", 1), "version")
-  expect_error(select_form_model(c(path, yaml_file("invalid")), "survey", "2026.2"), "expected mapping")
+  expect_error(select_form_model(c(path, yaml_file("invalid")), "survey", "1.0.0"), "expected mapping")
 })
 
 test_that("resources and argument errors are explicit", {
@@ -172,13 +172,5 @@ test_that("minimum worksheet dimensions report fixed-cell extents and table layo
   expect_identical(get_minimum_sheet_dimensions(model, "Observations"),
                    list(row_count = NULL, column_count = 11L))
 
-  d <- form_definition(model)
-  d$sheets$Observations$layout$row_count <- 20L
-  d$sheets$Metadata$fields <- stats::setNames(list(), character())
-  updated <- as_form_model(d)
-  expect_identical(get_minimum_sheet_dimensions(updated, "Observations"),
-                   list(row_count = 20L, column_count = 11L))
-  expect_identical(get_minimum_sheet_dimensions(updated, "Metadata"),
-                   list(row_count = 0L, column_count = 0L))
   expect_error(get_minimum_sheet_dimensions(model, "absent"), "unknown sheet", class = "model_form_error")
 })

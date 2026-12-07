@@ -57,7 +57,7 @@ test_that("reserved alias identity cannot be used as an ordinary table", {
   publish_alias_fixture(fixture, inventory = inventory)
   expect_error(read_catalogue_manifest(fixture$source), "unique lowercase")
   configuration <- read_survey_catalogues()
-  model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+  model <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
   definition <- form.model::form_definition(model)
   for (sheet in names(definition$sheets))
     for (field in names(definition$sheets[[sheet]]$fields))
@@ -91,7 +91,7 @@ test_that("prepared references retain catalogue aliases and their provenance", {
   cache <- withr::local_tempdir()
   for (catalogue in names(configuration$catalogues))
     configuration$catalogues[[catalogue]]$source$cache <- cache
-  model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+  model <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
   prepared <- prepare_form_catalogue_lookups(model, configuration)
   stations <- prepared$references[["code_lists/stations/code"]]
   expect_identical(stations$aliases, c("OLD-STATION" = "001"))

@@ -91,7 +91,7 @@ test_that("the two files prepare references from model bindings", {
   configuration <- read_survey_catalogues()
   cache <- withr::local_tempdir()
   for (catalogue in names(configuration$catalogues)) configuration$catalogues[[catalogue]]$source$cache <- cache
-  model <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+  model <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
   original <- model
   prepared <- prepare_form_catalogue_lookups(model, configuration)
   expect_identical(model, original)
@@ -186,13 +186,27 @@ test_that("snapshot settings freeze lookups and use only portable local sources"
   expect_error(read_catalogues_snapshot_configuration(moved), "must cover exactly")
 })
 
-test_that("the standalone source template illustrates all supported locations", {
-  path <- system.file("examples", "catalogues-sources.example.yaml", package = "form.model", mustWork = TRUE)
+test_that("catalogue sources accept local, public HTTPS and private HTTPS locations", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  writeLines(c(
+    'schema_version: "1.0.0"',
+    "catalogues:",
+    "  local:",
+    "    url: catalogues/code_lists/",
+    "  public:",
+    "    url: https://catalogues.example.org/code_lists/",
+    "  private:",
+    "    url: https://catalogues.example.org/registries/",
+    "    user: registry-reader",
+    "    password: !env REGISTRY_PASSWORD"
+  ), path)
   settings <- read_catalogue_yaml(path)
   expect_no_error(check_catalogue_yaml(settings, read_catalogues_sources_schema()))
   expect_named(settings$catalogues, c("local", "public", "private"))
   expect_identical(settings$catalogues$local$url, "catalogues/code_lists/")
   expect_match(settings$catalogues$public$url, "^https://")
   expect_null(settings$catalogues$public$password)
+  expect_identical(settings$catalogues$private$url, "https://catalogues.example.org/registries/")
+  expect_identical(settings$catalogues$private$user, "registry-reader")
   expect_s3_class(settings$catalogues$private$password, "catalogue_environment_variable")
 })
