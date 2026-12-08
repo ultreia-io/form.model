@@ -14,7 +14,7 @@
 #' @section Lifecycle:
 #' - Configuration validation checks the variable name and whether `!env` is allowed at that location.
 #' - Source configuration resolves the variable before constructing a [catalogue_source-class] object.
-#' - Missing values raise an error, unless the configured password prompt supplies a value.
+#' - A missing environment value can be supplied by the session cache or the secure prompt.
 #' - The marker is consumed during reading and is not retained in the returned reference configuration.
 #'
 #' This class has no public constructor or class-specific S3 methods.
@@ -125,15 +125,14 @@ read_catalogue_yaml <- function(path) {
 
 #' Resolve local paths and credentials for a catalogue source
 #' @param config Source settings from YAML.
-#' @param prompt Request missing passwords by secure prompt?
+#' @param prompt Request missing environment values by secure prompt?
 #' @param directory Directory containing the sources YAML.
 #' @return The catalogue source with resolved settings.
 #' @keywords internal
 resolve_catalogue_source_settings <- function(config, prompt, directory) {
   for (name in names(config)) {
     if (inherits(config[[name]], "catalogue_environment_variable"))
-      config[[name]] <- resolve_catalogue_environment_value(
-        unclass(config[[name]]), prompt = prompt && name == "password")
+      config[[name]] <- resolve_catalogue_environment_value(unclass(config[[name]]), prompt)
   }
   for (name in intersect(c("url", "cache"), names(config))) {
     require_nonempty_string(config[[name]], name)
@@ -157,6 +156,8 @@ resolve_catalogue_source_settings <- function(config, prompt, directory) {
   do.call(create_catalogue_source, config)
 }
 
+catalogue_session_values <- new.env(parent = emptyenv())
+
 #' Resolve a YAML environment-variable reference
 #' @param variable Environment-variable name supplied through the YAML !env tag.
 #' @param prompt Whether to request a missing secret using askpass.
@@ -167,29 +168,30 @@ resolve_catalogue_environment_value <- function(variable, prompt = FALSE) {
   if (!grepl("^[A-Za-z_][A-Za-z0-9_]*$", variable))
     stop("!env must name a valid environment variable.", call. = FALSE)
   value <- Sys.getenv(variable, unset = "")
-  if (!nzchar(value) && prompt) {
-    if (!can_prompt_catalogue_password())
-      stop("Install askpass to use the secure password prompt.", call. = FALSE)
-    value <- prompt_catalogue_password(variable)
-    if (is.null(value)) stop("Password entry cancelled.", call. = FALSE)
-    if (length(value) != 1L || is.na(value) || !nzchar(value))
-      stop("Password must not be empty.", call. = FALSE)
-  }
-  if (!nzchar(value))
-    stop("Environment variable ", variable, " is missing or empty.", call. = FALSE)
+  if (nzchar(value)) return(value)
+  cached <- catalogue_session_values[[variable]]
+  if (!is.null(cached)) return(cached)
+  if (!prompt) stop("Environment variable ", variable, " is missing or empty.", call. = FALSE)
+  if (!can_prompt_catalogue_value())
+    stop("Install askpass to use the secure prompt.", call. = FALSE)
+  value <- prompt_catalogue_value(variable)
+  if (is.null(value)) stop("Value entry cancelled.", call. = FALSE)
+  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value))
+    stop("Value must not be empty.", call. = FALSE)
+  catalogue_session_values[[variable]] <- value
   value
 }
 
-#' Check whether secure password prompting is available
+#' Check whether secure prompting is available
 #' @return TRUE when askpass can be loaded.
 #' @keywords internal
-can_prompt_catalogue_password <- function() requireNamespace("askpass", quietly = TRUE)
+can_prompt_catalogue_value <- function() requireNamespace("askpass", quietly = TRUE)
 
-#' Prompt for a missing catalogue password
-#' @param variable Name of the environment variable for the password.
+#' Prompt for a missing catalogue value
+#' @param variable Name of the environment variable to resolve.
 #' @return The user's reply from askpass.
 #' @keywords internal
-prompt_catalogue_password <- function(variable) askpass::askpass(paste("Password for", variable))
+prompt_catalogue_value <- function(variable) askpass::askpass(paste("Value for", variable))
 
 #' Resolve HTTP headers without persisting credentials
 #' @param headers Named strings or a function returning them.

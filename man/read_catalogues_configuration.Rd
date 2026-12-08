@@ -12,7 +12,7 @@ read_catalogues_configuration(path, sources_path = NULL, prompt = FALSE)
 \item{sources_path}{Optional path to the catalogue sources YAML. Relative
 source and cache paths resolve from this file.}
 
-\item{prompt}{Request missing passwords through a secure prompt? Defaults to FALSE.}
+\item{prompt}{Request missing environment values through a secure prompt? Defaults to FALSE.}
 }
 \value{
 A \link[=catalogue_configuration-class]{catalogue_configuration} object. Catalogue tables are retrieved
@@ -28,8 +28,10 @@ lookups. Each lookup defaults to \code{matching: exact} and \code{ignore_case: t
 The returned configuration contains the effective settings for each lookup.
 
 Use \verb{!env VARIABLE} to supply environment values in the sources file.
-With \code{prompt = TRUE}, askpass can request a missing password. Keep the
-returned credentials in memory. An omitted cache uses a temporary path.
+A nonempty environment variable takes precedence over a previously entered
+value. With \code{prompt = TRUE}, askpass requests any value still missing.
+Entered values are kept in memory by variable name for the current session.
+With \code{prompt = FALSE}, a missing value raises an error.
 }
 \examples{
 survey <- system.file("examples", "survey", "catalogues", "target", package = "form.model")
