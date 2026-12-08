@@ -129,207 +129,6 @@ read_catalogues_configuration <- function(path, sources_path = NULL, prompt = FA
   structure(configuration, class = "catalogue_configuration")
 }
 
-#' Read the catalogue configuration saved in a snapshot
-#' @param directory Directory containing the snapshot YAML files and local catalogues.
-#' @return A [catalogue_configuration-class] object with local sources.
-#' @export
-read_catalogues_snapshot_configuration <- function(directory) {
-  require_nonempty_string(directory, "directory")
-  directory <- normalizePath(directory, winslash = "/", mustWork = TRUE)
-  configuration <- read_catalogues_configuration(file.path(directory, "catalogues-configuration-snapshot.yaml"))
-  sources <- read_catalogue_yaml(file.path(directory, "catalogues-sources-snapshot.yaml"))
-  check_catalogue_yaml(sources, read_catalogues_sources_schema())
-  groups <- names(configuration$catalogues)
-  if (!setequal(groups, names(sources$catalogues)))
-    stop("Snapshot sources must cover exactly the saved catalogues.", call. = FALSE)
-  for (name in groups) {
-    settings <- sources$catalogues[[name]]
-    url <- settings$url
-    if (!identical(names(settings), "url") || inherits(url, "catalogue_environment_variable") ||
-        grepl("^[/~]|[:\\\\]", url))
-      stop("Snapshot catalogue must use a local folder inside the snapshot: ", name, call. = FALSE)
-    source <- create_catalogue_source(file.path(directory, url))
-    if (!startsWith(source$url, paste0(directory, "/")))
-      stop("Snapshot catalogue must use a local folder inside the snapshot: ", name, call. = FALSE)
-    configuration$catalogues[[name]]$source <- source
-  }
-  configuration
-}
-
-#' Write catalogue settings for a local snapshot
-#' @param configuration Catalogue configuration containing the saved tables and lookups.
-#' @param directory Existing snapshot directory with a local subdirectory per catalogue.
-#' @return The two YAML paths, invisibly.
-#' @details Lookup settings are saved with their effective values. Local sources
-#'   are written relative to the snapshot directory. Source URLs, caches and
-#'   credentials from the incoming configuration are discarded.
-#' @export
-write_catalogues_snapshot_configuration <- function(configuration, directory) {
-  require_nonempty_string(directory, "directory")
-  configuration <- unclass(configuration)
-  configuration$catalogues <- lapply(configuration$catalogues, function(catalogue) {
-    catalogue$source <- NULL
-    catalogue
-  })
-  configuration <- normalize_catalogues_configuration(configuration)
-  groups <- names(configuration$catalogues)
-  if (any(groups %in% c(".", "..") | grepl("[/\\\\:]", groups)))
-    stop("Snapshot catalogue names must be directory names.", call. = FALSE)
-  if (any(!dir.exists(file.path(directory, groups))))
-    stop("Create the local snapshot catalogue directories first.", call. = FALSE)
-  sources <- list(schema_version = "1.0.0", catalogues =
-    stats::setNames(lapply(groups, function(group) list(url = group)), groups))
-  check_catalogue_yaml(sources, read_catalogues_sources_schema())
-  configuration_path <- file.path(directory, "catalogues-configuration-snapshot.yaml")
-  sources_path <- file.path(directory, "catalogues-sources-snapshot.yaml")
-  yaml::write_yaml(configuration, configuration_path)
-  yaml::write_yaml(sources, sources_path)
-  invisible(c(configuration = configuration_path, sources = sources_path))
-}
-
-#' Save the catalogues used by one or more form models
-#'
-#' @param model A form model or a nonempty list of form models. Models can
-#'   share tables and lookups. Previously resolved settings must agree with the
-#'   supplied configuration.
-#' @param configuration Catalogue configuration and sources returned by
-#'   [read_catalogues_configuration()].
-#' @param directory New folder for the snapshot.
-#' @param offline Use only verified files already cached for these sources.
-#' @return The snapshot directory path, invisibly. Read its settings with
-#'   [read_catalogues_snapshot_configuration()].
-#' @details Saves the union of the models' tables, aliases and lookup settings.
-#'   Each table is retrieved once. The snapshot sources point to local folders.
-#' @export
-write_form_catalogue_snapshot <- function(model, configuration, directory, offline = FALSE) {
-  require_nonempty_string(directory, "directory")
-  if (file.exists(directory)) stop("Output already exists: ", directory, call. = FALSE)
-  models <- if (inherits(model, "form_model")) list(model) else model
-  if (!is.list(models) || !length(models) ||
-      !all(vapply(models, inherits, logical(1), "form_model")))
-    stop("Supply a form model or a nonempty list of form models.", call. = FALSE)
-
-  definitions <- lapply(models, function(item) as_form_model(form_definition(item)))
-  frozen <- lapply(models, function(item) {
-    previous <- attr(item, "reference_lookups", exact = TRUE)
-    if (!is.null(previous)) return(previous)
-    resolved <- resolve_form_catalogue_lookups(item, configuration)
-    attr(resolved, "reference_lookups", exact = TRUE)
-  })
-  settings <- build_snapshot_catalogues_configuration(frozen)
-  if (!length(settings$catalogues)) stop("The models have no catalogue bindings.", call. = FALSE)
-  groups <- names(settings$catalogues)
-  if (any(groups %in% c(".", "..") | grepl("[/\\\\:]", groups)))
-    stop("Snapshot catalogue names must be directory names.", call. = FALSE)
-  catalogues <- lapply(groups, function(group) {
-    load_catalogue_tables(names(settings$catalogues[[group]]$tables),
-      configuration$catalogues[[group]]$source, offline = offline)
-  })
-  names(catalogues) <- groups
-  for (i in seq_along(definitions)) {
-    prepared <- prepare_form_catalogue_lookups(definitions[[i]], configuration, catalogues = catalogues)
-    if (!identical(attr(prepared$model, "reference_lookups", exact = TRUE), frozen[[i]]))
-      stop("Model lookup settings differ from the snapshot configuration.", call. = FALSE)
-  }
-
-  dir.create(dirname(directory), recursive = TRUE, showWarnings = FALSE)
-  if (!dir.create(directory, mode = "0700", showWarnings = FALSE))
-    stop("Cannot create snapshot directory: ", directory, call. = FALSE)
-  completed <- FALSE
-  on.exit(if (!completed) unlink(directory, recursive = TRUE), add = TRUE)
-  for (group in groups) {
-    write_catalogue_snapshot(catalogues[[group]], file.path(directory, group),
-      alias_columns = lapply(settings$catalogues[[group]]$tables, names))
-  }
-  write_catalogues_snapshot_configuration(settings, directory)
-  completed <- TRUE
-  invisible(normalizePath(directory, mustWork = TRUE))
-}
-
-#' Write a local snapshot of one catalogue
-#' @param catalogue Verified tables returned by [load_catalogue_tables()].
-#' @param directory New directory for the local catalogue.
-#' @param alias_columns Optional named list of lookup columns by table ID.
-#'   With NULL, keep aliases for all columns of the selected tables.
-#' @return The saved catalogue, with local CSV paths, invisibly.
-#' @details Table bytes and source-relative CSV paths are preserved. The
-#'   manifest and alias checksums reflect the files saved in the snapshot.
-#' @seealso [write_catalogues_snapshot_configuration()]
-#' @export
-write_catalogue_snapshot <- function(catalogue, directory, alias_columns = NULL) {
-  require_nonempty_string(directory, "directory")
-  if (file.exists(directory)) stop("Output already exists: ", directory, call. = FALSE)
-  inventory <- catalogue$catalogue
-  validate_catalogue_manifest(inventory)
-  csv_paths <- tolower(inventory$csv_path)
-  if (anyDuplicated(csv_paths) || any(endsWith(csv_paths, "/")) ||
-      any(csv_paths %in% c("catalogue.csv", "catalogue.yaml")))
-    stop("Catalogue CSV paths must be distinct and separate from the metadata.", call. = FALSE)
-
-  if (!is.null(alias_columns)) {
-    require_unique_named_list(alias_columns, "alias_columns")
-    for (id in names(alias_columns)) {
-      if (!id %in% names(catalogue$data) || !is.character(alias_columns[[id]]) ||
-          !all(alias_columns[[id]] %in% names(catalogue$data[[id]])))
-        stop("Unknown snapshot table or alias column: ", id, call. = FALSE)
-    }
-  }
-
-  dir.create(dirname(directory), recursive = TRUE, mode = "0700", showWarnings = FALSE)
-  staging <- tempfile(".catalogue-", tmpdir = dirname(directory))
-  if (!dir.create(staging, mode = "0700"))
-    stop("Cannot stage catalogue: ", directory, call. = FALSE)
-  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
-  for (row in which(inventory$id != "_aliases_")) {
-    id <- inventory$id[[row]]
-    path <- file.path(staging, inventory$csv_path[[row]])
-    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-    if (!file.copy(catalogue$paths[[id]], path))
-      stop("Cannot copy catalogue table: ", id, call. = FALSE)
-    if (!file_matches_sha256(path, inventory$sha256[[row]]))
-      stop("Snapshot SHA-256 mismatch for catalogue table: ", id, call. = FALSE)
-  }
-
-  alias_row <- which(inventory$id == "_aliases_")
-  if (length(alias_row)) {
-    alias_source <- catalogue$paths[["_aliases_"]]
-    if (!file_matches_sha256(alias_source, inventory$sha256[[alias_row]]))
-      stop("Snapshot SHA-256 mismatch for catalogue aliases.", call. = FALSE)
-    aliases <- read_catalogue_csv(alias_source)
-    aliases <- aliases[aliases$table %in% names(catalogue$data), , drop = FALSE]
-    if (!is.null(alias_columns)) {
-      selected <- vapply(seq_len(nrow(aliases)), function(row) {
-        aliases$column[[row]] %in% alias_columns[[aliases$table[[row]]]]
-      }, logical(1))
-      aliases <- aliases[selected, , drop = FALSE]
-    }
-    grouped <- validate_catalogue_aliases(aliases, inventory, catalogue$data)
-    for (id in names(catalogue$data)) attr(catalogue$data[[id]], "reference_aliases") <- grouped[[id]]
-    if (nrow(aliases)) {
-      path <- file.path(staging, inventory$csv_path[[alias_row]])
-      dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-      utils::write.csv(aliases, path, row.names = FALSE, fileEncoding = "UTF-8")
-      inventory$sha256[[alias_row]] <- compute_file_sha256(path)
-    } else {
-      inventory <- inventory[-alias_row, , drop = FALSE]
-    }
-  }
-
-  inventory <- inventory[order(inventory$domain, inventory$id),
-    c("domain", "id", setdiff(names(inventory), c("domain", "id"))), drop = FALSE]
-  manifest <- file.path(staging, "catalogue.csv")
-  utils::write.csv(inventory, manifest, row.names = FALSE, fileEncoding = "UTF-8")
-  catalogue$publication$sha256 <- compute_file_sha256(manifest)
-  yaml::write_yaml(catalogue$publication, file.path(staging, "catalogue.yaml"))
-  if (file.exists(directory) || !file.rename(staging, directory))
-    stop("Cannot save catalogue: ", directory, call. = FALSE)
-  catalogue$catalogue <- inventory
-  catalogue$paths <- stats::setNames(
-    file.path(normalizePath(directory, winslash = "/", mustWork = TRUE), inventory$csv_path),
-    inventory$id)
-  invisible(catalogue)
-}
-
 #' Create a catalogue source
 #'
 #' @param url HTTP(S) base URL or local directory containing the selected
@@ -582,7 +381,7 @@ build_lookup_index <- function(data, column = NULL, matching = "exact",
 #' @export
 find_matching_row_indices <- function(index, values) {
   # Saved validation batches can contain indexes from earlier package versions.
-  if (!inherits(index, c("lookup_index", "reference_index")))
+  if (!inherits(index, "lookup_index"))
     stop("Use build_lookup_index() first", call. = FALSE)
   values <- lapply(seq_along(values), function(i) values[[i]])
   present <- !vapply(values, is_missing_lookup_value, logical(1))
@@ -608,6 +407,27 @@ find_matching_row_indices <- function(index, values) {
   })
   result[present] <- rows[match(keys, distinct)]
   result
+}
+
+#' Find records using a prepared catalogue lookup
+#' @param catalogues Prepared indexes from [prepare_form_catalogues()] or the
+#'   result of [prepare_form_catalogue_lookups()].
+#' @param lookup_key Lookup identifier in the form catalogue/table/column.
+#' @param value One nonempty text value to find.
+#' @return A data frame with all matching records and the original columns.
+#'   An unmatched value returns zero rows.
+#' @export
+find_catalogue_records <- function(catalogues, lookup_key, value) {
+  require_nonempty_string(lookup_key, "lookup_key")
+  require_nonempty_string(value, "value")
+  if (!is.list(catalogues))
+    stop("catalogues must contain prepared lookups.", call. = FALSE)
+  lookups <- catalogues[["references"]]
+  if (is.null(lookups)) lookups <- catalogues
+  index <- lookups[[lookup_key]]
+  if (is.null(index)) stop("Unknown catalogue lookup: ", lookup_key, call. = FALSE)
+  rows <- find_matching_row_indices(index, value)[[1L]]
+  index$data[rows, , drop = FALSE]
 }
 
 # Form-model integration -----------------------------------------------------
@@ -670,7 +490,7 @@ resolve_form_catalogue_lookups <- function(model, configuration = NULL) {
                      catalogue_label = if (is.null(configuration$catalogues[[group]]$label)) group else
                        configuration$catalogues[[group]]$label), lookup)
       if (!is.null(resolved[[key]]) && !identical(resolved[[key]], spec))
-        stop("Conflicting lookup definitions for snapshot: ", key, call. = FALSE)
+        stop("Conflicting lookup definitions: ", key, call. = FALSE)
       resolved[[key]] <- spec
     }
   }
@@ -729,43 +549,66 @@ prepare_form_catalogue_lookups <- function(model, configuration, offline = FALSE
   if (!is.logical(offline) || length(offline) != 1L || is.na(offline))
     stop("offline must be TRUE or FALSE", call. = FALSE)
   resolved_model <- resolve_form_catalogue_lookups(model, configuration)
-  sources <- lapply(configuration$catalogues, `[[`, "source")
   lookups <- attr(resolved_model, "reference_lookups", exact = TRUE)
-  groups <- unique(vapply(lookups, `[[`, character(1), "catalogue"))
-  missing <- setdiff(groups, names(sources))
-  if (length(missing)) stop("Missing reference sources: ", paste(missing, collapse = ", "), call. = FALSE)
-  prepared_catalogues <- stats::setNames(lapply(groups, function(group) {
-    selected <- Filter(function(lookup) identical(lookup$catalogue, group), lookups)
-    ids <- unique(vapply(selected, `[[`, character(1), "table"))
-    if (is.null(catalogues)) load_catalogue_tables(ids, sources[[group]], offline = offline)
-    else require_loaded_catalogue_tables(ids, catalogues[[group]], group)
-  }), groups)
-  references <- list()
-  provenance <- list()
-  for (id in names(lookups)) {
-    lookup <- lookups[[id]]
-    catalogue <- prepared_catalogues[[lookup$catalogue]]
-    data <- catalogue$data[[lookup$table]]
-    if (!lookup$column %in% names(data))
-      stop("Missing lookup column: ", lookup$table, ".", lookup$column, call. = FALSE)
-    values <- data[[lookup$column]]
-    selected <- !is.na(values) & nzchar(values)
-    sha256 <- catalogue$catalogue$sha256[[match(lookup$table, catalogue$catalogue$id)]]
-    data <- data[selected, , drop = FALSE]
-    attr(data, "reference_aliases") <- attr(data, "reference_aliases", exact = TRUE)[lookup$column]
-    references[[id]] <- build_lookup_index(data, lookup$column,
-      matching = lookup$matching, ignore_case = lookup$ignore_case)
-    references[[id]]$version <- sha256
-    references[[id]]$lookup <- lookup
-    provenance[[id]] <- list(path = catalogue$paths[[lookup$table]], column = lookup$column,
-      sha256 = sha256, status = "available")
-    if ("_aliases_" %in% catalogue$catalogue$id) {
-      alias_row <- match("_aliases_", catalogue$catalogue$id)
-      provenance[[id]]$aliases <- list(path = catalogue$paths[["_aliases_"]],
-        sha256 = catalogue$catalogue$sha256[[alias_row]])
-    }
-  }
-  attr(references, "reference_lookups") <- lookups
-  attr(references, "provenance") <- provenance
+  references <- prepare_catalogue_indexes(lookups, configuration, offline, catalogues)
   list(model = resolved_model, references = references)
+}
+
+#' Prepare the catalogues required by one or more form models
+#' @param models A form model or a nonempty list of form models.
+#' @param configuration Catalogue definitions and sources from [read_catalogues_configuration()].
+#' @param offline Use only verified cached files for the configured sources.
+#' @return A named list of lookup indexes with their settings and provenance.
+#'   Shared tables and lookups are prepared once across all supplied models.
+#' @details For a resolved model, the configuration must agree with its frozen
+#'   matching mode and case sensitivity. Catalogue sources may change. A second model
+#'   can use the same catalogues when its required lookups and settings are covered.
+#' @seealso [write_catalogues()], [find_matching_row_indices()]
+#' @export
+prepare_form_catalogues <- function(models, configuration, offline = FALSE) {
+  if (inherits(models, "form_model")) models <- list(models)
+  if (!is.list(models) || !length(models) || !all(vapply(models, inherits, logical(1), "form_model")))
+    stop("Supply a form model or a nonempty list of form models.", call. = FALSE)
+  if (!is.logical(offline) || length(offline) != 1L || is.na(offline))
+    stop("offline must be TRUE or FALSE", call. = FALSE)
+
+  lookups <- list()
+  for (model in models) {
+    required <- attr(model, "reference_lookups", exact = TRUE)
+    if (is.null(required)) {
+      resolved <- resolve_form_catalogue_lookups(model, configuration)
+      required <- attr(resolved, "reference_lookups", exact = TRUE)
+    } else {
+      settings <- c("matching", "ignore_case")
+      for (key in names(required)) {
+        spec <- required[[key]]
+        configured <- configuration$catalogues[[spec$catalogue]]$tables[[spec$table]][[spec$name]]
+        if (is.null(configured)) stop("Unknown reference lookup: ", key, call. = FALSE)
+        if (!identical(spec[settings], configured[settings]))
+          stop("Catalogue lookup settings differ from the resolved model: ", key, call. = FALSE)
+      }
+    }
+    lookups[names(required)] <- required
+  }
+  prepare_catalogue_indexes(lookups, configuration, offline)
+}
+
+#' Save prepared catalogues in an RDS file
+#' @param catalogues A named list of lookup indexes from [prepare_form_catalogues()].
+#' @param path Destination RDS file.
+#' @return The destination path, invisibly. Use [readRDS()] to load the catalogues.
+#'   The saved object's `created_at` attribute is the UTC time of writing in
+#'   YYYY-MM-DDTHH:MM:SSZ format.
+#' @export
+write_catalogues <- function(catalogues, path) {
+  require_unique_named_list(catalogues, "catalogues")
+  if (!all(vapply(catalogues, inherits, logical(1), "lookup_index")))
+    stop("catalogues must contain prepared lookup indexes.", call. = FALSE)
+  require_nonempty_string(path, "path")
+  temporary <- tempfile(".catalogues-", tmpdir = dirname(path))
+  on.exit(unlink(temporary), add = TRUE)
+  attr(catalogues, "created_at") <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  saveRDS(catalogues, temporary)
+  if (!file.rename(temporary, path)) stop("Cannot save catalogues to ", path, call. = FALSE)
+  invisible(path)
 }
