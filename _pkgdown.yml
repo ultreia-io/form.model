@@ -23,15 +23,15 @@ reference:
     contents: [catalogue_configuration-class, catalogue_source-class, lookup_index-class, mapping_configuration-class, prepared_catalogue_mapping-class]
   - title: Catalogue configuration and retrieval
     contents: [read_catalogues_configuration_schema, read_catalogues_sources_schema, read_catalogues_configuration,
-      read_catalogues_snapshot_configuration, write_catalogues_snapshot_configuration, write_form_catalogue_snapshot, write_catalogue_snapshot,
-      create_catalogue_source, print.catalogue_source, read_catalogue_manifest, load_catalogue_tables, prepare_form_catalogue_lookups]
+      create_catalogue, create_catalogue_source, print.catalogue_source, read_catalogue_manifest, load_catalogue_tables, prepare_form_catalogue_lookups,
+      prepare_form_catalogues, write_catalogues]
   - title: Lookups
-    contents: [resolve_form_catalogue_lookups, build_lookup_index, find_matching_row_indices]
+    contents: [resolve_form_catalogue_lookups, build_lookup_index, find_matching_row_indices, find_catalogue_records]
   - title: Catalogue mappings
     contents: [read_mapping_schema, read_mapping_configuration, resolve_mapping_lookups, prepare_catalogue_mapping, map_catalogue_values]
 articles:
   - title: Guides
-    contents: [guide-01-use-form-model, guide-02-use-catalogues, guide-03-use-catalogue-mappings, guide-04-create-form-model]
+    contents: [guide-01-use-form-model, guide-02-use-catalogues, guide-03-use-catalogue-mappings, guide-04-create-form-model, guide-05-create-catalogue]
 navbar:
   structure:
     left: [docs, guides, reference, news, coverage, community]
@@ -61,6 +61,8 @@ navbar:
           href: articles/guide-03-use-catalogue-mappings.html
         - text: 04 - Create a form model
           href: articles/guide-04-create-form-model.html
+        - text: 05 - Create a catalogue
+          href: articles/guide-05-create-catalogue.html
     reference:
       text: R API
       href: reference/index.html

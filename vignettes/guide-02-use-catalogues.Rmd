@@ -7,7 +7,9 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Which station does the survey code `"001"` identify? In this guide, we’ll follow that code from the survey form to its record in the catalogue.
+> Which station does the survey code `"001"` identify? In this guide, we’ll follow that code from the survey form to its record in the catalogue.
+
+In calls to `form.model` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
 
 ## 0. Prerequisites {#prerequisites}
 
@@ -28,8 +30,8 @@ Read the survey model.
 
 ```{r load-survey}
 survey_model <- read_form_model(
-  "examples/survey/form-model.yaml",
-  "form.model"
+  path = "examples/survey/form-model.yaml",
+  package = "form.model"
 )
 ```
 
@@ -48,10 +50,7 @@ Find the directory containing the survey’s catalogue files.
 
 ```{r locate-survey-catalogues}
 survey_catalogues_directory <- system.file(
-  "examples",
-  "survey",
-  "catalogues",
-  "target",
+  "examples", "survey", "catalogues", "target",
   package = "form.model",
   mustWork = TRUE
 )
@@ -79,7 +78,7 @@ Read both files together.
 
 ```{r read-catalogues}
 local_catalogues_configuration <- read_catalogues_configuration(
-  configuration_path,
+  path = configuration_path,
   sources_path = local_sources_path
 )
 ```
@@ -87,9 +86,9 @@ local_catalogues_configuration <- read_catalogues_configuration(
 Load the tables and prepare the searches declared by the survey model.
 
 ```{r prepare-catalogues}
-local_form_catalogues <- prepare_form_catalogue_lookups(
-  survey_model,
-  local_catalogues_configuration
+local_form_catalogues <- prepare_form_catalogues(
+  models = survey_model,
+  configuration = local_catalogues_configuration
 )
 ```
 
@@ -97,36 +96,20 @@ local_form_catalogues <- prepare_form_catalogue_lookups(
 
 > Read the station name that goes with code `"001"`.
 
-Select the station code lookup identified in step 1.
+Find station `"001"` by its code.
 
-```{r find-station}
-local_stations <- local_form_catalogues$references[[
-  "code_lists/stations/code"
-]]
+```{r find-local-station}
+local_station_matches <- find_catalogue_records(
+  catalogues = local_form_catalogues,
+  lookup_key = "code_lists/stations/code",
+  value = "001"
+)
 ```
 
-Search for `"001"`. The quotes preserve the leading zeros.
+Display its code and name.
 
-The function returns one list element per search value. Here we search for a single code, so `[[1]]` retrieves all row indices that match `"001"`.
-
-```{r match-station-code}
-local_station_row_indices <- find_matching_row_indices(
-  local_stations,
-  "001"
-)[[1]]
-```
-
-Display the code and name of the matching station.
-
-```{r show-station}
-local_stations$data[
-  local_station_row_indices,
-  c(
-    "code",
-    "name"
-  ),
-  drop = FALSE
-]
+```{r show-local-station}
+local_station_matches[c("code", "name")]
 ```
 
 Code `"001"` identifies **North station**.
@@ -150,7 +133,7 @@ Read the same catalogue configuration with your new sources file.
 
 ```{r remote-survey, eval=FALSE}
 remote_catalogues_configuration <- read_catalogues_configuration(
-  configuration_path,
+  path = configuration_path,
   sources_path = "catalogues-sources.yaml"
 )
 ```
@@ -160,113 +143,62 @@ The survey sources are public. For a private HTTPS catalogue, use `prompt = TRUE
 Prepare the searches using the hosted catalogues.
 
 ```{r prepare-remote-catalogues, eval=FALSE}
-remote_form_catalogues <- prepare_form_catalogue_lookups(
-  survey_model,
-  remote_catalogues_configuration
+remote_form_catalogues <- prepare_form_catalogues(
+  models = survey_model,
+  configuration = remote_catalogues_configuration
 )
 ```
 
-Select the station code lookup from the hosted catalogues.
+Find station `"001"` by its code.
 
-```{r select-remote-stations, eval=FALSE}
-remote_stations <- remote_form_catalogues$references[[
-  "code_lists/stations/code"
-]]
+```{r find-remote-station, eval=FALSE}
+remote_station_matches <- find_catalogue_records(
+  catalogues = remote_form_catalogues,
+  lookup_key = "code_lists/stations/code",
+  value = "001"
+)
 ```
 
-Find the matching row in the hosted catalogue.
-
-```{r match-remote-station, eval=FALSE}
-remote_station_row_indices <- find_matching_row_indices(
-  remote_stations,
-  "001"
-)[[1]]
-```
-
-Display the station code and name.
+Display its code and name.
 
 ```{r show-remote-station, eval=FALSE}
-remote_stations$data[
-  remote_station_row_indices,
-  c(
-    "code",
-    "name"
-  ),
-  drop = FALSE
-]
+remote_station_matches[c("code", "name")]
 ```
 
 The hosted catalogue also returns **North station** for `"001"`.
 
-## 5. Save and reuse a catalogue snapshot {#save-and-reuse-a-catalogue-snapshot}
+## 5. Save and reuse the prepared catalogues {#save-and-reuse-the-prepared-catalogues}
 
-> Keep a local copy so you can repeat the search later, even if the hosted catalogues change.
+Save the catalogues you prepared in step 4.
 
-This optional step uses the hosted catalogues you loaded in step 4.
-
-### Save the snapshot
-
-Save the tables, aliases and lookup settings in a new folder called `survey-snapshot`. With `offline = TRUE`, R copies the files downloaded in step 4, so the snapshot contains the data you just searched.
-
-```{r save-survey-snapshot, eval=FALSE}
-write_form_catalogue_snapshot(
-  model = survey_model,
-  configuration = remote_catalogues_configuration,
-  directory = "survey-snapshot",
-  offline = TRUE
+```{r, eval=FALSE}
+write_catalogues(
+  catalogues = remote_form_catalogues,
+  path = "survey-catalogues.rds"
 )
 ```
 
-### Find the station again
+In a new session, read the file to repeat the search offline.
 
-Read the settings from the snapshot folder. Its sources point to the saved tables, so this search runs entirely on your computer.
+```{r, eval=FALSE}
+saved_catalogues <- readRDS("survey-catalogues.rds")
+```
 
-```{r search-survey-snapshot, eval=FALSE}
-snapshot_settings <- read_catalogues_snapshot_configuration(
-  "survey-snapshot"
+Find station `"001"` by its code.
+
+```{r find-saved-station, eval=FALSE}
+saved_station_matches <- form.model::find_catalogue_records(
+  catalogues = saved_catalogues,
+  lookup_key = "code_lists/stations/code",
+  value = "001"
 )
 ```
 
-Prepare the searches using the saved settings.
+Display its code and name.
 
-```{r prepare-snapshot-searches, eval=FALSE}
-snapshot_catalogues <- prepare_form_catalogue_lookups(
-  survey_model,
-  snapshot_settings
-)
+```{r show-saved-station, eval=FALSE}
+saved_station_matches[c("code", "name")]
 ```
-
-Select the station code lookup in the snapshot.
-
-```{r select-snapshot-stations, eval=FALSE}
-snapshot_stations <- snapshot_catalogues$references[[
-  "code_lists/stations/code"
-]]
-```
-
-Find the row for the same station code.
-
-```{r match-snapshot-station, eval=FALSE}
-snapshot_station_row_indices <- find_matching_row_indices(
-  snapshot_stations,
-  "001"
-)[[1]]
-```
-
-Display the saved code and station name.
-
-```{r show-snapshot-station, eval=FALSE}
-snapshot_stations$data[
-  snapshot_station_row_indices,
-  c(
-    "code",
-    "name"
-  ),
-  drop = FALSE
-]
-```
-
-The snapshot returns **North station** for `"001"`.
 
 ## What’s next?
 

@@ -197,7 +197,7 @@ Use `!env NAME` for any string setting in this table (`url`, `cache`, `user` or 
 2. Reuse a value previously entered for the same name in this R session, even across different fields or sources.
 3. With `prompt = TRUE`, askpass displays `Value for NAME` and masks the input. With `prompt = FALSE` (the default), a missing value raises an error.
 
-Use distinct variable names for sources that need different credentials. Prompted values stay in memory until R closes. Reading a local snapshot requires no registry password.
+Use distinct variable names for sources that need different credentials. Prompted values stay in memory until R closes. Reading prepared catalogues from an RDS file requires no registry password.
 
 ### 6.1 Location (`url`) {#source-url}
 
@@ -274,29 +274,6 @@ Set an integer of at least `1` to limit how many CSV downloads can run at once.
 >
 > You can omit `max_connections` to allow up to four concurrent CSV downloads.
 
-## 7 Snapshot files {#snapshot-files}
+## 7 Saved catalogues {#saved-catalogues}
 
-A snapshot uses the same schemas. `catalogues-configuration-snapshot.yaml` saves the effective lookup settings. `catalogues-sources-snapshot.yaml` points to the saved catalogues using relative paths inside the snapshot. Its catalogue names match those in the saved configuration.
-
-For example, a snapshot of the survey’s station lookup records the effective matching settings.
-
-```yaml
-schema_version: "1.0.0"
-catalogues:
-  code_lists:
-    label: Code lists
-    tables:
-      stations:
-        code:
-          matching: exact
-          ignore_case: false
-```
-
-The corresponding snapshot sources file points to the saved catalogue in `code_lists/`.
-
-```yaml
-schema_version: "1.0.0"
-catalogues:
-  code_lists:
-    url: code_lists
-```
+Prepare the lookups required by one or more models with `prepare_form_catalogues()`. The cache keeps verified downloads for future preparations. To reuse a particular set of records, aliases and lookup settings, save the prepared object with `write_catalogues()`. Reading that RDS file requires only `readRDS()`. Its `created_at` attribute records when the file was written, in UTC.
