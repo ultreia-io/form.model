@@ -1,3 +1,8 @@
+# form.model 0.11.0
+
+* Prompt for missing `!env` values in catalogue sources when `prompt = TRUE`.
+* Reuse entered values by variable name within the R session. Environment variables take precedence.
+
 # form.model 0.10.0
 
 * Require a model kind: `workbook` or `tabular`.

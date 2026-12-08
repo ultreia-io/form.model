@@ -39,6 +39,7 @@ test_that("invalid headers and transport errors do not reveal secrets", {
 })
 
 test_that("password prompts handle success, cancellation and empty replies", {
+  local_mocked_bindings(catalogue_session_values = new.env(parent = emptyenv()))
   skip_if_not_installed("askpass")
   withr::local_envvar(c(FORM_REFERENCE_PROMPT_PASSWORD = NA))
   sources_path <- withr::local_tempfile(fileext = ".yaml")
@@ -46,11 +47,11 @@ test_that("password prompts handle success, cancellation and empty replies", {
     '    url: https://example.org/', '    user: reader',
     '    password: !env FORM_REFERENCE_PROMPT_PASSWORD'), sources_path)
   for (reply in list(NULL, "", NA_character_, "private-prompt-secret")) local({
-    local_mocked_bindings(prompt_catalogue_password = function(variable) reply, .package = "form.model")
+    local_mocked_bindings(prompt_catalogue_value = function(variable) reply, .package = "form.model")
     if (is.null(reply)) {
-      expect_error(read_survey_catalogues(sources_path, prompt = TRUE), "Password entry cancelled")
+      expect_error(read_survey_catalogues(sources_path, prompt = TRUE), "Value entry cancelled")
     } else if (is.na(reply) || !nzchar(reply)) {
-      expect_error(read_survey_catalogues(sources_path, prompt = TRUE), "Password must not be empty")
+      expect_error(read_survey_catalogues(sources_path, prompt = TRUE), "Value must not be empty")
     } else {
       catalogue_configuration <- read_survey_catalogues(sources_path, prompt = TRUE)
       source <- catalogue_configuration$catalogues$registries$source
@@ -73,13 +74,14 @@ test_that("Basic authentication rejects ambiguous usernames without exposing cre
 
 test_that("missing prompt support reports the required package without attempting input", {
   withr::local_envvar(c(FORM_REFERENCE_PROMPT_PASSWORD = NA))
-  local_mocked_bindings(can_prompt_catalogue_password = function() FALSE,
+  local_mocked_bindings(can_prompt_catalogue_value = function() FALSE,
     .package = "form.model")
   expect_error(resolve_catalogue_environment_value("FORM_REFERENCE_PROMPT_PASSWORD", prompt = TRUE),
-    "Install askpass to use the secure password prompt", fixed = TRUE)
+    "Install askpass to use the secure prompt", fixed = TRUE)
 })
 
 test_that("secure password prompting identifies the missing variable", {
+  local_mocked_bindings(catalogue_session_values = new.env(parent = emptyenv()))
   skip_if_not_installed("askpass")
   variable <- "FORM_REFERENCE_PROMPT_PASSWORD"
   withr::local_envvar(c(FORM_REFERENCE_PROMPT_PASSWORD = NA))
@@ -90,6 +92,36 @@ test_that("secure password prompting identifies the missing variable", {
   }))
 
   expect_identical(resolve_catalogue_environment_value(variable, prompt = TRUE), "fixture-password")
-  expect_identical(prompts, paste("Password for", variable))
+  expect_identical(prompts, paste("Value for", variable))
   expect_identical(Sys.getenv(variable, unset = NA_character_), NA_character_)
+})
+
+
+test_that("source settings reuse prompted values by variable name across reads and sources", {
+  withr::local_envvar(c(TEST_HOST = NA, TEST_ACCOUNT = NA, TEST_CACHE = NA))
+  replies <- c(TEST_HOST = "https://example.org", TEST_ACCOUNT = "fixture", TEST_CACHE = "local-cache")
+  prompts <- character()
+  local_mocked_bindings(
+    catalogue_session_values = new.env(parent = emptyenv()),
+    can_prompt_catalogue_value = function() TRUE,
+    prompt_catalogue_value = function(variable) {
+      prompts <<- c(prompts, variable)
+      unname(replies[[variable]])
+    }
+  )
+  path <- withr::local_tempfile()
+  writeLines(c('schema_version: "1.0.0"', 'catalogues:',
+    '  code_lists: {url: !env TEST_HOST, cache: !env TEST_CACHE}',
+    '  registries: {url: !env TEST_HOST, user: !env TEST_ACCOUNT, password: !env TEST_ACCOUNT}'), path)
+  expect_error(read_survey_catalogues(path), "TEST_HOST is missing")
+  first <- read_survey_catalogues(path, prompt = TRUE)
+  expect_setequal(prompts, names(replies))
+  expect_length(prompts, 3L)
+  second <- read_survey_catalogues(path, prompt = FALSE)
+  expect_identical(first$catalogues$registries$source$headers, second$catalogues$registries$source$headers)
+  expect_identical(Sys.getenv("TEST_ACCOUNT", unset = NA_character_), NA_character_)
+  withr::local_envvar(c(TEST_ACCOUNT = "override"))
+  third <- read_survey_catalogues(path, prompt = TRUE)
+  expect_false(identical(first$catalogues$registries$source$headers, third$catalogues$registries$source$headers))
+  expect_length(prompts, 3L)
 })

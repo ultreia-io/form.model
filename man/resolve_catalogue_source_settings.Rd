@@ -9,7 +9,7 @@ resolve_catalogue_source_settings(config, prompt, directory)
 \arguments{
 \item{config}{Source settings from YAML.}
 
-\item{prompt}{Request missing passwords by secure prompt?}
+\item{prompt}{Request missing environment values by secure prompt?}
 
 \item{directory}{Directory containing the sources YAML.}
 }

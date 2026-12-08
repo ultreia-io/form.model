@@ -155,6 +155,8 @@ remote_catalogues_configuration <- read_catalogues_configuration(
 )
 ```
 
+The survey sources are public. For a private HTTPS catalogue, use `prompt = TRUE` when reading the configuration. Each missing `!env` value is requested once per variable name during the R session. See [Catalogue sources](https://ultreia-io.github.io/form.model/03-catalogues.html#catalogue-sources).
+
 Prepare the searches using the hosted catalogues.
 
 ```{r prepare-remote-catalogues, eval=FALSE}

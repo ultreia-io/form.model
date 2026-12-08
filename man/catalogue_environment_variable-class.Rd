@@ -20,7 +20,7 @@ For example, \verb{password: !env REGISTRY_PASSWORD} marks the name \code{REGIST
 \itemize{
 \item Configuration validation checks the variable name and whether \code{!env} is allowed at that location.
 \item Source configuration resolves the variable before constructing a \link[=catalogue_source-class]{catalogue_source} object.
-\item Missing values raise an error, unless the configured password prompt supplies a value.
+\item A missing environment value can be supplied by the session cache or the secure prompt.
 \item The marker is consumed during reading and is not retained in the returned reference configuration.
 }
 

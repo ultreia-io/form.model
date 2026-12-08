@@ -88,7 +88,7 @@ read_catalogues_sources_schema <- function(version = "1.0.0") {
 #' @param path Path to the catalogue configuration YAML.
 #' @param sources_path Optional path to the catalogue sources YAML. Relative
 #'   source and cache paths resolve from this file.
-#' @param prompt Request missing passwords through a secure prompt? Defaults to FALSE.
+#' @param prompt Request missing environment values through a secure prompt? Defaults to FALSE.
 #' @return A [catalogue_configuration-class] object. Catalogue tables are retrieved
 #'   separately. Without a sources file, the object contains only lookup settings.
 #' @details A table can name a single lookup column directly, such as
@@ -97,8 +97,10 @@ read_catalogues_sources_schema <- function(version = "1.0.0") {
 #'   The returned configuration contains the effective settings for each lookup.
 #'
 #'   Use `!env VARIABLE` to supply environment values in the sources file.
-#'   With `prompt = TRUE`, askpass can request a missing password. Keep the
-#'   returned credentials in memory. An omitted cache uses a temporary path.
+#'   A nonempty environment variable takes precedence over a previously entered
+#'   value. With `prompt = TRUE`, askpass requests any value still missing.
+#'   Entered values are kept in memory by variable name for the current session.
+#'   With `prompt = FALSE`, a missing value raises an error.
 #' @examples
 #' survey <- system.file("examples", "survey", "catalogues", "target", package = "form.model")
 #' configuration <- read_catalogues_configuration(

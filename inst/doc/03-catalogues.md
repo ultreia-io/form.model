@@ -191,6 +191,14 @@ Table: Syntax of a source entry
 | [`timeout`](#source-download-settings)       | No       | Sets the request timeout in seconds.                          |
 | [`max_connections`](#source-max-connections) | No       | Limits the number of CSV downloads that can run concurrently. |
 
+Use `!env NAME` for any string setting in this table (`url`, `cache`, `user` or `password`). When reading the sources file, R looks for the value in this order:
+
+1. Use the environment variable if it contains a nonempty value.
+2. Reuse a value previously entered for the same name in this R session, even across different fields or sources.
+3. With `prompt = TRUE`, askpass displays `Value for NAME` and masks the input. With `prompt = FALSE` (the default), a missing value raises an error.
+
+Use distinct variable names for sources that need different credentials. Prompted values stay in memory until R closes. Reading a local snapshot requires no registry password.
+
 ### 6.1 Location (`url`) {#source-url}
 
 Use an HTTP(S) base URL for a hosted catalogue or a directory path for a local catalogue. Relative paths start from the directory containing `catalogues-sources.yaml`.
@@ -224,7 +232,7 @@ catalogues:
 
 Use a non-empty username for an authenticated HTTPS source. Supply `user` and `password` together.
 
-This example declares a private registry and obtains its password from an environment variable.
+This example declares a private registry and names the environment variable used for its password.
 
 ```yaml
 catalogues:
@@ -238,7 +246,7 @@ catalogues:
 
 Use a non-empty string or an environment reference. The string settings `url`, `cache`, `user` and `password` can all use `!env` followed by an environment variable name.
 
-In the private registry example, `password: !env REGISTRY_PASSWORD` uses the value of `REGISTRY_PASSWORD`. If the variable is missing and prompting is enabled, the reader can request the password through a secure prompt.
+The example above reads the password from `REGISTRY_PASSWORD` using the resolution order described under [Catalogue sources](#catalogue-sources).
 
 ### 6.5 Request timeout (`timeout`) {#source-download-settings}
 
