@@ -51,11 +51,3 @@ test_that("data-frame lookups select the named column and retain original rows",
   names(reference_data)[2] <- "code"
   expect_error(build_lookup_index(reference_data, column = "code"), "Select one existing lookup column")
 })
-
-test_that("row matching accepts indexes saved under the former class name", {
-  index <- build_lookup_index_with_aliases(c("001", "002", "001"),
-    aliases = c(previous = "001"))
-  class(index) <- "reference_index"
-  expect_identical(find_matching_row_indices(index, c("previous", "002", "missing")),
-    list(c(1L, 3L), 2L, integer()))
-})

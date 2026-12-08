@@ -1,0 +1,30 @@
+test_that("a publication records one UTC timestamp and reads nested tables by ID", {
+  directory <- withr::local_tempdir()
+  dir.create(file.path(directory, "data"))
+  stations <- file.path(directory, "data", "stations.csv")
+  writeLines(c("code,name", "001,North station"), stations)
+  writeLines(c("code", "A"), file.path(directory, "observers.csv"))
+  input <- file.path(directory, "tables.csv")
+  writeLines(c("domain,id,csv_path,version,updated_at",
+    "survey,stations,data/stations.csv,01,2026-11-03",
+    "survey,observers,observers.csv,02,2026-10-21"), input)
+
+  expect_equal(create_catalogue(input), normalizePath(directory, winslash = "/"))
+  source <- create_catalogue_source(directory)
+  loaded <- load_catalogue_tables(c("stations", "observers"), source)
+  expect_identical(loaded$data$stations$code, "001")
+  expect_identical(loaded$data$observers$code, "A")
+  expect_identical(loaded$catalogue$version, c("01", "02"))
+  expect_identical(loaded$catalogue$updated_at, c("2026-11-03", "2026-10-21"))
+  expect_identical(unique(loaded$catalogue$published_at), loaded$publication$published_at)
+  expect_identical(loaded$publication$sha256, compute_file_sha256(file.path(directory, "catalogue.csv")))
+  writeLines(c("code,name", "002,South station"), stations)
+  create_catalogue(input)
+  expect_identical(load_catalogue_tables("stations", source)$data$stations$code, "002")
+
+  outputs <- file.path(directory, c("catalogue.csv", "catalogue.yaml"))
+  before <- vapply(outputs, compute_file_sha256, character(1))
+  writeLines(c("domain,id,csv_path,version,updated_at", "survey,stations,../other.csv,01,"), input)
+  expect_error(create_catalogue(input), "relative paths")
+  expect_identical(vapply(outputs, compute_file_sha256, character(1)), before)
+})

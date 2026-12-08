@@ -74,3 +74,61 @@ test_that("table requirements are grouped by catalogue and deduplicated across l
   expect_identical(get_form_catalogue_table_ids(model),
     list(code_lists = list("observers", "stations"), registries = list("contacts", "stations")))
 })
+
+test_that("prepared catalogues combine model requirements and round-trip through RDS", {
+  root <- withr::local_tempdir()
+  configuration <- read_survey_catalogues()
+  for (group in names(configuration$catalogues))
+    configuration$catalogues[[group]]$source$cache <- file.path(root, group)
+  survey <- example_model()
+  limited <- form_definition(survey)
+  limited$sheets$Observations$fields$station$reference <- NULL
+  limited <- as_form_model(limited)
+  first <- prepare_form_catalogues(limited, configuration)
+  station <- "code_lists/stations/code"
+  expect_false(station %in% names(first))
+
+  retrieve <- load_catalogue_tables
+  requested <- list()
+  local_mocked_bindings(load_catalogue_tables = function(ids, source, offline) {
+    requested[[length(requested) + 1L]] <<- ids
+    retrieve(ids, source, offline)
+  })
+  both <- prepare_form_catalogues(list(first = limited, second = survey), configuration)
+  expect_length(requested, length(configuration$catalogues))
+  expect_equal(sum(unlist(requested) == "stations"), 1L)
+  expect_setequal(names(both), names(prepare_form_catalogues(survey, configuration)))
+  path <- file.path(root, "catalogues.rds")
+  before <- as.numeric(Sys.time())
+  expect_identical(write_catalogues(both, path), path)
+  saved <- readRDS(path)
+  stamp <- attr(saved, "created_at", exact = TRUE)
+  expect_match(stamp, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+  time <- as.numeric(as.POSIXct(stamp, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+  expect_gte(time, floor(before))
+  expect_lte(time, as.numeric(Sys.time()))
+  attr(saved, "created_at") <- NULL
+  expect_identical(saved, both)
+  rows <- find_matching_row_indices(saved[[station]], "OLD-STATION")[[1L]]
+  expect_identical(saved[[station]]$data$code[rows], "001")
+})
+
+test_that("resolved models retain their lookup settings when catalogue sources change", {
+  model <- example_model()
+  configuration <- read_survey_catalogues()
+  definitions <- configuration
+  definitions$catalogues$code_lists$source <- NULL
+  resolved <- resolve_form_catalogue_lookups(model, definitions)
+  key <- "code_lists/stations/code"
+  catalogues <- prepare_form_catalogues(list(resolved, model), configuration)
+  expect_identical(find_catalogue_records(catalogues, key, "OLD-STATION")$code, "001")
+  expect_identical(nrow(find_catalogue_records(catalogues, key, "missing")), 0L)
+
+  local_mocked_bindings(load_catalogue_tables = function(...) stop("Unexpected retrieval"))
+  for (change in list(list(matching = "name"), list(ignore_case = TRUE))) {
+    modified <- configuration
+    modified$catalogues$code_lists$tables$stations$code[names(change)] <- change
+    expect_error(prepare_form_catalogues(list(model, resolved), modified),
+      paste0("Catalogue lookup settings differ from the resolved model: ", key), fixed = TRUE)
+  }
+})
