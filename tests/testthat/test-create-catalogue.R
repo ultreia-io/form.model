@@ -28,3 +28,60 @@ test_that("a publication records one UTC timestamp and reads nested tables by ID
   expect_error(create_catalogue(input), "relative paths")
   expect_identical(vapply(outputs, compute_file_sha256, character(1)), before)
 })
+
+test_that("invalid inventories cannot overwrite inputs or claim publication files", {
+  directory <- withr::local_tempdir()
+  input <- file.path(directory, "tables.csv")
+  header <- "domain,id,csv_path,version,updated_at"
+  writeLines(header, input)
+  expect_error(create_catalogue(input), "at least one table")
+  reserved <- file.path(directory, "catalogue.csv")
+  writeLines(header, reserved)
+  expect_error(create_catalogue(reserved), "Reserve catalogue.csv")
+  expect_identical(readLines(reserved), header)
+
+  writeLines(c(header, "survey,stations,catalogue.yaml,1,2026-11-03"), input)
+  expect_error(create_catalogue(input), "cannot use a generated catalogue file")
+  writeLines(c(header, "survey,stations,tables.csv,1,2026-11-03"), input)
+  expect_error(create_catalogue(input), "must identify a data file")
+  expect_false(dir.exists(file.path(directory, ".create-catalogue")))
+})
+
+test_that("a competing publication keeps its staging directory", {
+  directory <- withr::local_tempdir()
+  input <- file.path(directory, "tables.csv")
+  file.create(input)
+  stage <- file.path(directory, ".create-catalogue")
+  dir.create(stage)
+  writeLines("in progress", file.path(stage, "marker"))
+  expect_error(create_catalogue(input), "Cannot stage catalogue publication")
+  expect_identical(readLines(file.path(stage, "marker")), "in progress")
+})
+
+test_that("failure to publish metadata rolls back new and existing inventories", {
+  directory <- withr::local_tempdir()
+  input <- file.path(directory, "tables.csv")
+  data <- file.path(directory, "stations.csv")
+  writeLines(c("domain,id,csv_path,version,updated_at",
+    "survey,stations,stations.csv,1,2026-11-03"), input)
+  writeLines(c("code", "001"), data)
+  outputs <- file.path(directory, c("catalogue.csv", "catalogue.yaml"))
+  replace <- replace_cache_file
+  fail_publication <- TRUE
+  local_mocked_bindings(replace_cache_file = function(from, to) {
+    if (fail_publication && identical(basename(to), "catalogue.yaml")) stop("Metadata write failed")
+    replace(from, to)
+  })
+
+  expect_error(create_catalogue(input), "Metadata write failed")
+  expect_false(any(file.exists(outputs)))
+
+  fail_publication <- FALSE
+  create_catalogue(input)
+  before <- vapply(outputs, compute_file_sha256, character(1))
+  writeLines(c("code", "002"), data)
+  fail_publication <- TRUE
+  expect_error(create_catalogue(input), "Metadata write failed")
+  expect_identical(vapply(outputs, compute_file_sha256, character(1)), before)
+  expect_false(dir.exists(file.path(directory, ".create-catalogue")))
+})
