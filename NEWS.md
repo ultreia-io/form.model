@@ -1,3 +1,12 @@
+# form.model 0.12.0
+
+* Create a catalogue from a CSV table inventory with `create_catalogue()`.
+* Read and write named catalogue manifests with `manifest_basename`.
+* Prepare catalogues for one or more form models with `prepare_form_catalogues()`.
+* Replace directory snapshots with prepared RDS files using `write_catalogues()`.
+* Keep resolved lookup settings when preparing catalogues from another source.
+* Find matching records with `find_catalogue_records()`.
+
 # form.model 0.11.0
 
 * Prompt for missing `!env` values in catalogue sources when `prompt = TRUE`.
