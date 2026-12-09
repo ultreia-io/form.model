@@ -132,3 +132,39 @@ test_that("resolved models retain their lookup settings when catalogue sources c
       paste0("Catalogue lookup settings differ from the resolved model: ", key), fixed = TRUE)
   }
 })
+
+test_that("invalid preparation requests fail before table retrieval", {
+  configuration <- read_survey_catalogues()
+  model <- example_model()
+  resolved <- resolve_form_catalogue_lookups(model, configuration)
+  local_mocked_bindings(load_catalogue_tables = function(...) stop("Unexpected retrieval"))
+  expect_error(prepare_form_catalogues(list(), configuration), "nonempty list of form models")
+  expect_error(prepare_form_catalogues(list(model, "survey"), configuration), "nonempty list of form models")
+  expect_error(prepare_form_catalogues(model, configuration, offline = NA), "offline must be TRUE or FALSE")
+  expect_error(prepare_form_catalogue_lookups(model, configuration, offline = 1), "offline must be TRUE or FALSE")
+  configuration$catalogues$code_lists$tables$stations$code <- NULL
+  expect_error(prepare_form_catalogues(resolved, configuration), "Unknown reference lookup: code_lists/stations/code")
+})
+
+test_that("resolved models retain their identity and reject a replacement configuration", {
+  configuration <- read_survey_catalogues()
+  resolved <- resolve_form_catalogue_lookups(example_model(), configuration)
+  expect_identical(resolve_form_catalogue_lookups(resolved), resolved)
+  configuration$catalogues$code_lists$tables$stations$code$ignore_case <- TRUE
+  expect_error(resolve_form_catalogue_lookups(resolved, configuration),
+    "Resolve the original model to change lookup configuration", fixed = TRUE)
+})
+
+test_that("preparing a form without sources names the required catalogues", {
+  configuration <- read_survey_catalogues(sources_path = NULL)
+  error <- expect_error(prepare_form_catalogues(example_model(), configuration), "Missing catalogue source:")
+  expect_match(conditionMessage(error), "registries", fixed = TRUE)
+  expect_match(conditionMessage(error), "code_lists", fixed = TRUE)
+})
+
+test_that("name matching on an email field identifies the incompatible binding", {
+  model <- definition()
+  model$sheets$Metadata$fields$contact_email$reference$lookup <- "name"
+  expect_error(resolve_form_catalogue_lookups(as_form_model(model), read_survey_catalogues()),
+    "Name matching requires a string field: Metadata.contact_email", fixed = TRUE)
+})

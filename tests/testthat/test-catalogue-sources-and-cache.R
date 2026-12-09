@@ -89,3 +89,11 @@ test_that('YAML authentication uses environment secrets without printing them', 
   writeLines(sub('https://', 'http://', readLines(config), fixed = TRUE), config)
   expect_error(read_survey_catalogues(config), 'requires an HTTPS')
 })
+
+test_that("local catalogue sources must exist and table names must be nonempty", {
+  directory <- withr::local_tempdir()
+  expect_error(create_catalogue_source(file.path(directory, "absent")),
+    "Reference source directory does not exist.", fixed = TRUE)
+  source <- create_catalogue_source(directory)
+  expect_error(load_catalogue_tables("", source), "ids must contain nonempty reference names.", fixed = TRUE)
+})

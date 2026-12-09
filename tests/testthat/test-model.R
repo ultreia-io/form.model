@@ -174,3 +174,18 @@ test_that("minimum worksheet dimensions report fixed-cell extents and table layo
 
   expect_error(get_minimum_sheet_dimensions(model, "absent"), "unknown sheet", class = "model_form_error")
 })
+
+test_that("coordinate types accept both endpoints and reject values just outside", {
+  for (type in c("latitude", "longitude")) {
+    limit <- if (type == "latitude") 90 else 180
+    expect_true(form_value_matches_type(-limit, type))
+    expect_true(form_value_matches_type(limit, type))
+    expect_false(form_value_matches_type(-limit - 0.001, type))
+    expect_false(form_value_matches_type(limit + 0.001, type))
+  }
+})
+
+test_that("unknown field types and numeric dates do not match", {
+  expect_false(form_value_matches_type("abc", "unknown"))
+  expect_false(form_value_matches_type(20261209L, "date"))
+})

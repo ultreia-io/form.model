@@ -99,3 +99,10 @@ test_that("lookup declarations fail separately from catalogue loading", {
     expect_error(resolve_mapping_lookups(mapping, scenarios[[scenario]](fixture$configurations)),
       expected[[scenario]], info = scenario)
 })
+
+test_that("correspondence files must be local to the filesystem", {
+  fixture <- mapping_test_fixture()
+  fixture$definition$mappings$stations$file <- "https://example.org/stations.csv"
+  expect_error(mapping_test_read(fixture), "$.mappings.stations[1]: file must be a local CSV path.",
+    fixed = TRUE)
+})
