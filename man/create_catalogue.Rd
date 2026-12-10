@@ -4,13 +4,17 @@
 \alias{create_catalogue}
 \title{Create a catalogue from a table inventory}
 \usage{
-create_catalogue(tables_path)
+create_catalogue(tables_path, manifest_basename = "catalogue")
 }
 \arguments{
 \item{tables_path}{Path to a UTF-8 CSV with one row per table and five
 columns: \code{domain}, \code{id}, \code{csv_path}, \code{version} and \code{updated_at}.
 Table paths are relative to the directory containing this file.
 Use the ID \verb{_aliases_} and domain \code{catalogue} for a catalogue alias table.}
+
+\item{manifest_basename}{Common name of the YAML and CSV manifest files,
+without extensions. Defaults to \code{catalogue}. Use letters, digits, underscores
+and hyphens, starting with a letter or digit.}
 }
 \value{
 The catalogue directory, invisibly. Pass it to
@@ -20,8 +24,8 @@ The catalogue directory, invisibly. Pass it to
 Create a catalogue from a table inventory
 }
 \details{
-Writes or replaces \code{catalogue.csv} and \code{catalogue.yaml} beside the
-input inventory. Both record the same UTC publication time. The CSV records
+Writes or replaces the CSV and YAML manifest files beside the input
+inventory. Both record the same UTC publication time. The CSV records
 each table's SHA-256 checksum. The YAML records the checksum of the
 generated CSV. Table versions and update dates come from the input.
 }

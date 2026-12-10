@@ -63,7 +63,9 @@ writeLines(c("domain,id,csv_path,version,updated_at",
 From the directory containing `survey-catalogue/`, run:
 
 ```{r}
-form.model::create_catalogue(tables_path = "survey-catalogue/tables.csv")
+form.model::create_catalogue(
+  tables_path = "survey-catalogue/tables.csv"
+)
 ```
 
 Two files appear beside `tables.csv`:
@@ -78,7 +80,9 @@ When the station data changes, update its entry in `tables.csv` and run the same
 Use the catalogue directory as a local source.
 
 ```{r}
-station_source <- form.model::create_catalogue_source(url = "survey-catalogue")
+station_source <- form.model::create_catalogue_source(
+  url = "survey-catalogue"
+)
 ```
 
 Request the table by the ID you entered in `tables.csv`.
@@ -95,3 +99,33 @@ Display the record for station `001`.
 ```{r}
 subset(station_catalogue$data$stations, code == "001")
 ```
+
+## 4. Name the manifest files (optional)
+
+> Publish a named catalogue alongside other catalogues in the same directory.
+
+Set `manifest_basename` to write `survey-catalogue.csv` and `survey-catalogue.yaml` beside the default pair. The tables stay at the paths declared in `tables.csv`.
+
+```{r}
+form.model::create_catalogue(
+  tables_path = "survey-catalogue/tables.csv",
+  manifest_basename = "survey-catalogue"
+)
+```
+
+Use the same name to open this pair in R.
+
+```{r}
+named_station_source <- form.model::create_catalogue_source(
+  url = "survey-catalogue",
+  manifest_basename = "survey-catalogue"
+)
+```
+
+```{r}
+form.model::read_catalogue_manifest(
+  source = named_station_source
+)[c("id", "csv_path")]
+```
+
+For a hosted catalogue, set the same `manifest_basename` in [`catalogues-sources.yaml`](https://ultreia-io.github.io/form.model/03-catalogues.html#source-manifest-basename).

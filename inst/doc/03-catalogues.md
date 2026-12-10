@@ -178,20 +178,21 @@ tables:
 
 ## 6 Catalogue sources {#catalogue-sources}
 
-A source tells the reader where to retrieve a catalogue. The catalogue directory contains `catalogue.yaml` and `catalogue.csv`.
+A source tells the reader where to retrieve a catalogue and which pair of manifest files to use.
 
 Table: Syntax of a source entry
 
-| Property                                     | Required | Purpose                                                       |
-| -------------------------------------------- | -------- | ------------------------------------------------------------- |
-| [`url`](#source-url)                         | Yes      | Locates the catalogue.                                        |
-| [`cache`](#source-cache)                     | No       | Sets where retrieved catalogue files can be reused locally.   |
-| [`user`](#source-authentication)             | No       | Identifies the account for a private catalogue.               |
-| [`password`](#source-password)               | No       | Supplies the password for that account.                       |
-| [`timeout`](#source-download-settings)       | No       | Sets the request timeout in seconds.                          |
-| [`max_connections`](#source-max-connections) | No       | Limits the number of CSV downloads that can run concurrently. |
+| Property                                         | Required | Purpose                                                       |
+| ------------------------------------------------ | -------- | ------------------------------------------------------------- |
+| [`url`](#source-url)                             | Yes      | Locates the catalogue.                                        |
+| [`manifest_basename`](#source-manifest-basename) | No       | Selects the common name of the two manifest files.            |
+| [`cache`](#source-cache)                         | No       | Sets where retrieved catalogue files can be reused locally.   |
+| [`user`](#source-authentication)                 | No       | Identifies the account for a private catalogue.               |
+| [`password`](#source-password)                   | No       | Supplies the password for that account.                       |
+| [`timeout`](#source-download-settings)           | No       | Sets the request timeout in seconds.                          |
+| [`max_connections`](#source-max-connections)     | No       | Limits the number of CSV downloads that can run concurrently. |
 
-Use `!env NAME` for any string setting in this table (`url`, `cache`, `user` or `password`). When reading the sources file, R looks for the value in this order:
+Use `!env NAME` for any string setting in this table (`url`, `manifest_basename`, `cache`, `user` or `password`). When reading the sources file, R looks for the value in this order:
 
 1. Use the environment variable if it contains a nonempty value.
 2. Reuse a value previously entered for the same name in this R session, even across different fields or sources.
@@ -211,9 +212,28 @@ catalogues:
     url: code_lists/
 ```
 
-### 6.2 Cache (`cache`) {#source-cache}
+### 6.2 Manifest name (`manifest_basename`) {#source-manifest-basename}
 
-Set a local cache path to reuse retrieved files across R sessions. A relative cache path starts from the directory containing `catalogues-sources.yaml`.
+Set the common name of the YAML and CSV manifest files, without their extensions.
+Use letters, digits, underscores and hyphens, starting with a letter or digit.
+
+This source loads `survey-catalogue.yaml` and `survey-catalogue.csv` from the same base URL.
+Entries in the CSV still give data file paths relative to that URL.
+
+```yaml
+catalogues:
+  code_lists:
+    url: https://catalogues.example.org/
+    manifest_basename: survey-catalogue
+```
+
+> **Convention over configuration**
+>
+> Omit `manifest_basename` to load `catalogue.yaml` and `catalogue.csv`.
+
+### 6.3 Cache (`cache`) {#source-cache}
+
+Set a local cache path to reuse retrieved files across R sessions. A relative cache path starts from the directory containing `catalogues-sources.yaml`. Each combination of source URL and manifest name has its own cache subdirectory.
 
 For example, this source saves retrieved files under `cache/code_lists/`.
 
@@ -228,7 +248,7 @@ catalogues:
 >
 > You can omit `cache` to use a temporary directory for the current R session.
 
-### 6.3 Account (`user`) {#source-authentication}
+### 6.4 Account (`user`) {#source-authentication}
 
 Use a non-empty username for an authenticated HTTPS source. Supply `user` and `password` together.
 
@@ -242,13 +262,13 @@ catalogues:
     password: !env REGISTRY_PASSWORD
 ```
 
-### 6.4 Password (`password`) {#source-password}
+### 6.5 Password (`password`) {#source-password}
 
-Use a non-empty string or an environment reference. The string settings `url`, `cache`, `user` and `password` can all use `!env` followed by an environment variable name.
+Use a non-empty string or an environment reference.
 
 The example above reads the password from `REGISTRY_PASSWORD` using the resolution order described under [Catalogue sources](#catalogue-sources).
 
-### 6.5 Request timeout (`timeout`) {#source-download-settings}
+### 6.6 Request timeout (`timeout`) {#source-download-settings}
 
 Set a positive number of seconds for each request.
 
@@ -266,7 +286,7 @@ catalogues:
 >
 > You can omit `timeout` to use 60 seconds.
 
-### 6.6 Concurrent downloads (`max_connections`) {#source-max-connections}
+### 6.7 Concurrent downloads (`max_connections`) {#source-max-connections}
 
 Set an integer of at least `1` to limit how many CSV downloads can run at once.
 
