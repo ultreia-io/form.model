@@ -7,7 +7,9 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-In this guide, you’ll define a model for a fictional inventory workbook. The workbook uses `001` for a notebook, while the supplier calls it `SUP-17`. You’ll define the catalogues used by these two systems and write a mapping that produces the code the workbook expects.
+> In this guide, you’ll define a model for a fictional inventory workbook. The workbook uses `001` for a notebook, while the supplier calls it `SUP-17`. You’ll define the catalogues used by these two systems and write a mapping that produces the code the workbook expects.
+
+In calls to `form.model` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
 
 ## 0. Prerequisites
 
@@ -135,14 +137,14 @@ library(form.model)
 Read your workbook model.
 
 ```r
-inventory_form_model <- read_form_model("form-model.yaml")
+inventory_form_model <- read_form_model(path = "form-model.yaml")
 ```
 
 Read the catalogue definitions and sources together.
 
 ```r
 item_catalogues_configuration <- read_catalogues_configuration(
-  "catalogues-configuration.yaml",
+  path = "catalogues-configuration.yaml",
   sources_path = "catalogues-sources.yaml"
 )
 ```
@@ -150,24 +152,24 @@ item_catalogues_configuration <- read_catalogues_configuration(
 Prepare the lookup declared on `Inventory.item_code`.
 
 ```r
-inventory_form_catalogues <- prepare_form_catalogue_lookups(
-  inventory_form_model,
-  item_catalogues_configuration
+inventory_form_catalogues <- prepare_form_catalogues(
+  models = inventory_form_model,
+  configuration = item_catalogues_configuration
 )
 ```
 
 Select the lookup for the item code.
 
 ```r
-inventory_items <- inventory_form_catalogues$references[["inventory/items/code"]]
+inventory_items <- inventory_form_catalogues[["inventory/items/code"]]
 ```
 
 Find the rows for code `"001"`. There is one search value, so its matching row indices are in the first list element.
 
 ```r
 inventory_row_indices <- find_matching_row_indices(
-  inventory_items,
-  "001"
+  index = inventory_items,
+  values = "001"
 )[[1]]
 ```
 
@@ -210,7 +212,7 @@ Read the mapping file.
 
 ```r
 item_mapping_configuration <- read_mapping_configuration(
-  "catalogues-mapping.yaml"
+  path = "catalogues-mapping.yaml"
 )
 ```
 
@@ -245,4 +247,4 @@ item_mapping_result$target_value
 
 ## What’s next?
 
-Follow [Guide 01 - Use a form model](guide-01-use-form-model.html) to inspect the sheets and fields of your own model.
+Follow [Guide 05 - Create a catalogue](guide-05-create-catalogue.html) to publish your own CSV tables as a catalogue.

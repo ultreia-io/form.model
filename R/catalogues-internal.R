@@ -457,6 +457,21 @@ read_catalogue_csv <- function(path) {
   result
 }
 
+check_manifest_basename <- function(manifest_basename) {
+  require_nonempty_string(manifest_basename, "manifest_basename")
+  if (!grepl("^[A-Za-z0-9][A-Za-z0-9_-]*\\z", manifest_basename, perl = TRUE) ||
+      grepl("^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$", toupper(manifest_basename))) {
+    stop("manifest_basename must be a portable file name without an extension. ",
+         "Use letters, digits, underscores and hyphens, starting with a letter or digit.",
+         call. = FALSE)
+  }
+}
+
+catalogue_source_manifest_basename <- function(source) {
+  name <- source[["manifest_basename"]]
+  if (is.null(name)) "catalogue" else name
+}
+
 # Cache management -----------------------------------------------------------
 
 #' Resolve the source-specific cache directory
@@ -469,7 +484,13 @@ resolve_catalogue_cache_directory <- function(source) {
   if (!source$remote) label <- basename(source$url)
   label <- sub("-+$", "", gsub("[^A-Za-z0-9._-]+", "-", label))
   label <- substr(label, 1L, 80L)
-  key <- substr(digest::digest(source$url, algo = "sha256", serialize = FALSE), 1L, 12L)
+  manifest_basename <- catalogue_source_manifest_basename(source)
+  hash <- if (manifest_basename == "catalogue") {
+    digest::digest(source$url, algo = "sha256", serialize = FALSE)
+  } else {
+    digest::digest(list(source$url, manifest_basename), algo = "sha256")
+  }
+  key <- substr(hash, 1L, 12L)
   file.path(source$cache, paste0(label, "--", key))
 }
 
@@ -626,25 +647,45 @@ is_missing_lookup_value <- function(x) {
   is.null(x) || identical(x, NA) || identical(x, NA_character_)
 }
 
-#' Reconstruct configuration from frozen snapshot definitions
-#' @param frozen List of resolved lookup mappings saved with the snapshots.
-#' @return A checked configuration independent of the installed defaults.
-#' @keywords internal
-build_snapshot_catalogues_configuration <- function(frozen) {
-  config <- list(schema_version = "1.0.0", catalogues = list())
-  for (model in frozen) for (spec in model) {
-    if (!identical(spec$name, spec$column))
-      stop("Frozen lookup name must equal its column: ", spec$table, "/", spec$name, call. = FALSE)
-    if (!is.null(spec$catalogue_label)) {
-      previous_label <- config$catalogues[[spec$catalogue]]$label
-      if (!is.null(previous_label) && !identical(previous_label, spec$catalogue_label)) stop("Conflicting catalogue label")
-      config$catalogues[[spec$catalogue]]$label <- spec$catalogue_label
-    }
-    settings <- spec[intersect(c("matching", "ignore_case"), names(spec))]
-    previous <- config$catalogues[[spec$catalogue]]$tables[[spec$table]][[spec$name]]
-    if (!is.null(previous) && !identical(previous, settings))
-      stop("Conflicting frozen lookup: ", spec$table, "/", spec$name, call. = FALSE)
-    config$catalogues[[spec$catalogue]]$tables[[spec$table]][[spec$name]] <- settings
+prepare_catalogue_indexes <- function(lookups, configuration, offline, catalogues = NULL) {
+  sources <- lapply(configuration$catalogues, `[[`, "source")
+  groups <- unique(vapply(lookups, `[[`, character(1), "catalogue"))
+  if (is.null(catalogues)) {
+    missing <- groups[vapply(sources[groups], is.null, logical(1))]
+    if (length(missing)) stop("Missing catalogue source: ", paste(missing, collapse = ", "), call. = FALSE)
   }
-  config
+  prepared_catalogues <- stats::setNames(lapply(groups, function(group) {
+    selected <- Filter(function(lookup) identical(lookup$catalogue, group), lookups)
+    ids <- unique(vapply(selected, `[[`, character(1), "table"))
+    if (!is.null(catalogues)) return(require_loaded_catalogue_tables(ids, catalogues[[group]], group))
+    load_catalogue_tables(ids, sources[[group]], offline = offline)
+  }), groups)
+  references <- list()
+  provenance <- list()
+  for (id in names(lookups)) {
+    lookup <- lookups[[id]]
+    catalogue <- prepared_catalogues[[lookup$catalogue]]
+    data <- catalogue$data[[lookup$table]]
+    if (!lookup$column %in% names(data))
+      stop("Missing lookup column: ", lookup$table, ".", lookup$column, call. = FALSE)
+    values <- data[[lookup$column]]
+    selected <- !is.na(values) & nzchar(values)
+    sha256 <- catalogue$catalogue$sha256[[match(lookup$table, catalogue$catalogue$id)]]
+    data <- data[selected, , drop = FALSE]
+    attr(data, "reference_aliases") <- attr(data, "reference_aliases", exact = TRUE)[lookup$column]
+    references[[id]] <- build_lookup_index(data, lookup$column,
+      matching = lookup$matching, ignore_case = lookup$ignore_case)
+    references[[id]]$version <- sha256
+    references[[id]]$lookup <- lookup
+    provenance[[id]] <- list(path = catalogue$paths[[lookup$table]], column = lookup$column,
+      sha256 = sha256, status = "available")
+    if ("_aliases_" %in% catalogue$catalogue$id) {
+      alias_row <- match("_aliases_", catalogue$catalogue$id)
+      provenance[[id]]$aliases <- list(path = catalogue$paths[["_aliases_"]],
+        sha256 = catalogue$catalogue$sha256[[alias_row]])
+    }
+  }
+  attr(references, "reference_lookups") <- lookups
+  attr(references, "provenance") <- provenance
+  references
 }

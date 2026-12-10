@@ -125,3 +125,10 @@ test_that("source settings reuse prompted values by variable name across reads a
   expect_false(identical(first$catalogues$registries$source$headers, third$catalogues$registries$source$headers))
   expect_length(prompts, 3L)
 })
+
+test_that("reading catalogue configuration requires a single nonmissing logical prompt", {
+  for (invalid in list("TRUE", 1L, logical(), c(TRUE, FALSE), NA)) {
+    expect_error(read_survey_catalogues(prompt = invalid),
+      "prompt must be TRUE or FALSE.", fixed = TRUE)
+  }
+})

@@ -150,42 +150,6 @@ test_that("separate schemas keep lookups and sources in their respective files",
     "Unknown catalogue sources: unknown")
 })
 
-test_that("snapshot settings freeze lookups and use only portable local sources", {
-  survey <- survey_catalogue_directory()
-  configuration <- read_catalogues_configuration(file.path(survey, "catalogues-configuration.yaml"),
-    file.path(survey, "catalogues-sources.yaml"))
-  parent <- withr::local_tempdir()
-  directory <- file.path(parent, "original")
-  dir.create(file.path(directory, "code_lists"), recursive = TRUE)
-  dir.create(file.path(directory, "registries"))
-  paths <- write_catalogues_snapshot_configuration(configuration, directory)
-  expect_named(paths, c("configuration", "sources"))
-  expect_true(all(file.exists(paths)))
-  saved <- yaml::read_yaml(paths[["configuration"]])$catalogues
-  expect_identical(saved$registries$tables$contacts$email, list(matching = "exact", ignore_case = TRUE))
-  expect_identical(saved$registries$tables$contacts$name, list(matching = "name", ignore_case = TRUE))
-  expect_identical(saved$code_lists$tables$stations$code, list(matching = "exact", ignore_case = FALSE))
-  expect_identical(yaml::read_yaml(paths[["sources"]])$catalogues$registries, list(url = "registries"))
-  moved <- file.path(parent, "moved")
-  expect_true(file.rename(directory, moved))
-  restored <- read_catalogues_snapshot_configuration(moved)
-  expect_identical(restored$catalogues$registries$tables, configuration$catalogues$registries$tables)
-  expect_identical(restored$catalogues$registries$source$url,
-    normalizePath(file.path(moved, "registries"), winslash = "/"))
-
-  source_path <- file.path(moved, basename(paths[["sources"]]))
-  sources <- yaml::read_yaml(source_path)
-  sources$catalogues$registries$url <- "https://example.org/"
-  yaml::write_yaml(sources, source_path)
-  expect_error(read_catalogues_snapshot_configuration(moved), "must use a local folder")
-  sources$catalogues$registries <- list(url = "registries", cache = "external-cache")
-  yaml::write_yaml(sources, source_path)
-  expect_error(read_catalogues_snapshot_configuration(moved), "must use a local folder")
-  sources$catalogues$registries <- NULL
-  yaml::write_yaml(sources, source_path)
-  expect_error(read_catalogues_snapshot_configuration(moved), "must cover exactly")
-})
-
 test_that("catalogue sources accept local, public HTTPS and private HTTPS locations", {
   path <- withr::local_tempfile(fileext = ".yaml")
   writeLines(c(

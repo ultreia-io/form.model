@@ -20,8 +20,10 @@ definitions:
     type: mapping
     required: [url]
     properties:
-      # Local directory or HTTP(S) base URL containing catalogue.yaml and catalogue.csv.
+      # Local directory or HTTP(S) base URL containing the manifest and data files.
       url: {ref: text}
+      # Common file name before .yaml and .csv. Defaults to catalogue.
+      manifest_basename: {ref: text}
       # Relative paths resolve from the sources file; omitted caches are temporary for the R session.
       cache: {ref: text}
       # The source constructor supplies defaults: 60 seconds and four concurrent CSV downloads.

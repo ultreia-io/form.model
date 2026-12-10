@@ -285,3 +285,33 @@ test_that("mapping reuses loaded source and target catalogue tables", {
     targets = "observers", offline = TRUE, catalogues = catalogues),
     "Missing loaded tables in source/code_lists: observers", fixed = TRUE)
 })
+
+test_that("preparing a mapping rejects an unknown target even alongside a configured target", {
+  fixture <- mapping_test_fixture()
+  mapping <- mapping_test_read(fixture)
+  expect_error(prepare_catalogue_mapping(mapping, fixture$configurations, targets = c("stations", "absent")),
+    "targets must identify configured target tables.", fixed = TRUE)
+})
+
+test_that("mapping preparation distinguishes missing configurations and invalid options", {
+  fixture <- mapping_test_fixture()
+  mapping <- mapping_test_read(fixture)
+  expect_error(resolve_mapping_lookups(fixture$definition, fixture$configurations),
+    "Use read_mapping_configuration() first.", fixed = TRUE)
+  expect_error(prepare_catalogue_mapping(mapping, list()),
+    "configurations must contain at least one reference configuration.", fixed = TRUE)
+  expect_error(prepare_catalogue_mapping(mapping, fixture$configurations, offline = NA),
+    "offline must be TRUE or FALSE.", fixed = TRUE)
+})
+
+test_that("mapping searches require a prepared mapping and text inputs", {
+  fixture <- mapping_test_fixture()
+  mapping <- mapping_test_read(fixture)
+  expect_error(map_catalogue_values(mapping, "stations", "001"), "Use prepare_catalogue_mapping() first.",
+    fixed = TRUE)
+  prepared <- prepare_catalogue_mapping(mapping, fixture$configurations, targets = "stations")
+  expect_error(map_catalogue_values(prepared, "stations", 1L), "Malformed mapping input: expected text",
+    fixed = TRUE)
+  expect_error(map_catalogue_values(prepared, "stations", data.frame(code = "001")),
+    "values must be a character vector or a list of text values.", fixed = TRUE)
+})

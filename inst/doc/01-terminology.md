@@ -49,7 +49,7 @@ These terms describe form models, catalogues and catalogue mappings.
 | Lookup index       | Prepared data and matching settings used to find catalogue rows.      |
 | Alias              | An alternative spelling or code that resolves to a canonical value.   |
 | Catalogue cache    | Local copies of files retrieved and verified against their checksums. |
-| Catalogue snapshot | Local catalogue data and frozen lookup settings saved for reuse.      |
+| Prepared catalogues | Searchable records, aliases and lookup settings that can be saved together in an RDS file. |
 | Checksum           | A content fingerprint used to verify a file against its catalogue.    |
 
 ## Catalogue mapping

@@ -40,7 +40,9 @@ Explore the [form model specification](https://ultreia-io.github.io/form.model/0
 
 A **catalogue** is a named collection of tables used to look up codes or records.
 
-The configuration file names the tables and defines how each lookup matches values. The sources file specifies where to retrieve the catalogues and how to connect to them. The package verifies the downloaded files so they can be reused offline.
+The configuration file names the tables and defines how each lookup matches values. The sources file specifies where to retrieve the catalogues and how to connect to them. The cache keeps verified downloads for the next time you prepare catalogues.
+
+To reuse the same records, aliases and lookup settings across runs, save the prepared catalogues in an RDS file. An application can read that file in a new R session without contacting the sources or accessing the cache.
 
 Explore the [catalogue specification](https://ultreia-io.github.io/form.model/03-catalogues.html).
 
@@ -96,6 +98,7 @@ library(form.model)
 - [02 - Use catalogues with a form](https://ultreia-io.github.io/form.model/articles/guide-02-use-catalogues.html) — search the survey catalogues and configure remote sources.
 - [03 - Use catalogue mappings](https://ultreia-io.github.io/form.model/articles/guide-03-use-catalogue-mappings.html) — translate values between the two survey catalogues.
 - [04 - Create a form model](https://ultreia-io.github.io/form.model/articles/guide-04-create-form-model.html) — write and check a model for your own workbook.
+- [05 - Create a catalogue](https://ultreia-io.github.io/form.model/articles/guide-05-create-catalogue.html) — generate a catalogue from your CSV tables and read it back.
 
 - [API
   reference](https://ultreia-io.github.io/form.model/reference/index.html)

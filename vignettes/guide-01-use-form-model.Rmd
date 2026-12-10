@@ -7,7 +7,9 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-In this guide, we’ll load the bundled survey model, find a sheet and locate one of its fields in Excel.
+> In this guide, we’ll load the bundled survey model, find a sheet and locate one of its fields in Excel.
+
+In calls to `form.model` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
 
 ## 0. Prerequisites
 
@@ -39,13 +41,16 @@ library(form.model)
 Read the packaged survey model.
 
 ```{r load-survey}
-model <- read_form_model("examples/survey/form-model.yaml", package = "form.model")
+survey_model <- read_form_model(
+  path = "examples/survey/form-model.yaml",
+  package = "form.model"
+)
 ```
 
 Check the model’s identity.
 
 ```{r survey-identity}
-get_form_metadata(model)$form
+get_form_metadata(model = survey_model)$form
 ```
 
 The result gives the model ID `survey`, version `1.0.0` and kind `workbook`.
@@ -57,13 +62,16 @@ The result gives the model ID `survey`, version `1.0.0` and kind `workbook`.
 List the sheets declared in the model.
 
 ```{r survey-sheets}
-names(get_form_sheets(model))
+names(get_form_sheets(model = survey_model))
 ```
 
 Inspect the layout of `Observations`.
 
 ```{r observation-layout}
-get_form_sheet_layout(model, id = "Observations")[c("kind", "start_row")]
+get_form_sheet_layout(
+  model = survey_model,
+  id = "Observations"
+)[c("kind", "start_row")]
 ```
 
 `Observations` is a sheet with a `table` layout. Its data starts on Excel row 6.
@@ -75,7 +83,10 @@ get_form_sheet_layout(model, id = "Observations")[c("kind", "start_row")]
 Inspect the `unit` field on `Observations`.
 
 ```{r unit-field}
-get_form_field(model, id = "Observations.unit")[c("type", "column")]
+get_form_field(
+  model = survey_model,
+  id = "Observations.unit"
+)[c("type", "column")]
 ```
 
 The field stores text in column 4, which is column D in Excel.

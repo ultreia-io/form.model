@@ -9,12 +9,13 @@ create_catalogue_source(
   cache = tempfile("form.model-"),
   headers = NULL,
   timeout = 60,
-  max_connections = 4L
+  max_connections = 4L,
+  manifest_basename = "catalogue"
 )
 }
 \arguments{
-\item{url}{HTTP(S) base URL or local directory containing the selected
-catalogue.yaml and catalogue.csv files. URLs must not contain credentials, query strings or fragments.}
+\item{url}{HTTP(S) base URL or local directory containing the manifest and
+its data files. URLs must not contain credentials, query strings or fragments.}
 
 \item{cache}{Local cache directory. Defaults to a new temporary directory
 for this source in the current R session. Supply an explicit path to retain
@@ -27,6 +28,10 @@ request time. NULL sends no authentication headers.}
 \item{timeout}{Positive request timeout in seconds.}
 
 \item{max_connections}{Maximum simultaneous CSV downloads. The default is four.}
+
+\item{manifest_basename}{Common name of the YAML and CSV manifest files,
+without extensions. Defaults to \code{catalogue}. Use letters, digits, underscores
+and hyphens, starting with a letter or digit.}
 }
 \value{
 A \link[=catalogue_source-class]{catalogue_source} object. No files are downloaded.

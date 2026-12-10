@@ -17,6 +17,7 @@ Construction validates the settings but does not download files or create the ca
 
 \itemize{
 \item \code{url}: a normalized local directory or HTTP(S) base URL.
+\item \code{manifest_basename}: the common name of the manifest files before their extensions.
 \item \code{cache}: the configured cache root; retrieval uses source-specific subdirectories beneath it.
 \item \code{remote}: whether the source uses HTTP(S).
 \item \code{headers}: \code{NULL}, named HTTP headers, or a function supplying headers for each request.

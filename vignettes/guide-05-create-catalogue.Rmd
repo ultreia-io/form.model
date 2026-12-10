@@ -1,0 +1,131 @@
+---
+title: "05 - Create a catalogue"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{05 - Create a catalogue}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+> Turn a CSV of survey stations into a catalogue, then load it in R and find station `001`.
+
+In calls to `form.model` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
+
+## 0. Prerequisites
+
+Before starting this guide, make sure:
+
+- You have installed `form.model` (see [Install and use](https://ultreia-io.github.io/form.model/index.html#install-and-use)).
+- You have a text editor and a writable working directory open in R.
+
+## 1. List your tables
+
+Create the following files in your working directory:
+
+```text
+survey-catalogue/
+├── tables.csv
+└── tables/
+    └── stations.csv
+```
+
+In `tables/stations.csv`, enter the station records:
+
+```csv
+code,name
+001,North station
+002,South station
+```
+
+In `tables.csv`, add one row for each data file:
+
+```csv
+domain,id,csv_path,version,updated_at
+survey,stations,tables/stations.csv,1.0.0,2026-11-03
+```
+
+Here, `survey` groups the table by subject and `stations` is the ID readers will request. The path starts at the folder containing `tables.csv`. The version and update date describe the station data.
+
+```{r setup, include=FALSE}
+guide_workspace <- tempfile()
+dir.create(file.path(guide_workspace, "survey-catalogue", "tables"), recursive = TRUE)
+knitr::opts_knit$set(root.dir = guide_workspace)
+guide_directory <- file.path(guide_workspace, "survey-catalogue")
+writeLines(c("code,name", "001,North station", "002,South station"),
+           file.path(guide_directory, "tables", "stations.csv"))
+writeLines(c("domain,id,csv_path,version,updated_at",
+             "survey,stations,tables/stations.csv,1.0.0,2026-11-03"),
+           file.path(guide_directory, "tables.csv"))
+```
+
+## 2. Generate the catalogue files
+
+From the directory containing `survey-catalogue/`, run:
+
+```{r}
+form.model::create_catalogue(
+  tables_path = "survey-catalogue/tables.csv"
+)
+```
+
+Two files appear beside `tables.csv`:
+
+- `catalogue.csv` lists the tables and adds the publication time and a SHA-256 checksum for each CSV.
+- `catalogue.yaml` records the same UTC publication time and the checksum of `catalogue.csv`.
+
+When the station data changes, update its entry in `tables.csv` and run the same call again.
+
+## 3. Read the stations
+
+Use the catalogue directory as a local source.
+
+```{r}
+station_source <- form.model::create_catalogue_source(
+  url = "survey-catalogue"
+)
+```
+
+Request the table by the ID you entered in `tables.csv`.
+
+```{r}
+station_catalogue <- form.model::load_catalogue_tables(
+  ids = "stations",
+  source = station_source
+)
+```
+
+Display the record for station `001`.
+
+```{r}
+subset(station_catalogue$data$stations, code == "001")
+```
+
+## 4. Name the manifest files (optional)
+
+> Publish a named catalogue alongside other catalogues in the same directory.
+
+Set `manifest_basename` to write `survey-catalogue.csv` and `survey-catalogue.yaml` beside the default pair. The tables stay at the paths declared in `tables.csv`.
+
+```{r}
+form.model::create_catalogue(
+  tables_path = "survey-catalogue/tables.csv",
+  manifest_basename = "survey-catalogue"
+)
+```
+
+Use the same name to open this pair in R.
+
+```{r}
+named_station_source <- form.model::create_catalogue_source(
+  url = "survey-catalogue",
+  manifest_basename = "survey-catalogue"
+)
+```
+
+```{r}
+form.model::read_catalogue_manifest(
+  source = named_station_source
+)[c("id", "csv_path")]
+```
+
+For a hosted catalogue, set the same `manifest_basename` in [`catalogues-sources.yaml`](https://ultreia-io.github.io/form.model/03-catalogues.html#source-manifest-basename).

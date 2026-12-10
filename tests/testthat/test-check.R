@@ -281,3 +281,25 @@ test_that("cell layouts derive both dimensions from their field addresses", {
                    list(kind = "cells", row_count = 25L, column_count = 27L))
   expect_equal(get_form_field(model, "Metadata.comment")$row, 25L)
 })
+
+test_that("invalid maximum_field declarations identify the constrained field in YAML", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  header <- c('schema_version: "1.0.0"', 'form: {id: survey, version: "1", kind: workbook}',
+    "sheets:", "  Records:", "    layout: {kind: table, start_row: 1}", "    fields:",
+    "      limit: {type: number}", "      label: {type: string}")
+  cases <- c(
+    "{type: number, maximum_field: absent}" = "unknown field: absent",
+    "{type: number, maximum_field: label}" = "maximum_field must reference a numeric field",
+    "{type: number, maximum_field: amount}" = "field cannot be its own maximum_field"
+  )
+  for (declaration in names(cases)) {
+    writeLines(c(header, paste("      amount:", declaration)), path)
+    expect_error(read_form_model(path),
+      paste("$.sheets.Records.fields.amount.maximum_field:", cases[[declaration]]),
+      class = "model_form_error", fixed = TRUE)
+  }
+
+  writeLines(c(header, "      amount: {type: string, maximum_field: limit}"), path)
+  expect_error(read_form_model(path), "$.sheets.Records.fields.amount: numeric bounds require a numeric field",
+    class = "model_form_error", fixed = TRUE)
+})
