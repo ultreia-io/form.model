@@ -44,6 +44,7 @@ NULL
 #'
 #' @section Structure:
 #' - `url`: a normalized local directory or HTTP(S) base URL.
+#' - `manifest_basename`: the common name of the manifest files before their extensions.
 #' - `cache`: the configured cache root; retrieval uses source-specific subdirectories beneath it.
 #' - `remote`: whether the source uses HTTP(S).
 #' - `headers`: `NULL`, named HTTP headers, or a function supplying headers for each request.
@@ -131,8 +132,8 @@ read_catalogues_configuration <- function(path, sources_path = NULL, prompt = FA
 
 #' Create a catalogue source
 #'
-#' @param url HTTP(S) base URL or local directory containing the selected
-#'   catalogue.yaml and catalogue.csv files. URLs must not contain credentials, query strings or fragments.
+#' @param url HTTP(S) base URL or local directory containing the manifest and
+#'   its data files. URLs must not contain credentials, query strings or fragments.
 #' @param cache Local cache directory. Defaults to a new temporary directory
 #'   for this source in the current R session. Supply an explicit path to retain
 #'   files across sessions. Different sources receive separate
@@ -141,6 +142,9 @@ read_catalogues_configuration <- function(path, sources_path = NULL, prompt = FA
 #'   request time. NULL sends no authentication headers.
 #' @param timeout Positive request timeout in seconds.
 #' @param max_connections Maximum simultaneous CSV downloads. The default is four.
+#' @param manifest_basename Common name of the YAML and CSV manifest files,
+#'   without extensions. Defaults to `catalogue`. Use letters, digits, underscores
+#'   and hyphens, starting with a letter or digit.
 #' @return A [catalogue_source-class] object. No files are downloaded.
 #' @details Credentials stay in memory and are never written into the cache.
 #'   Authenticated requests do not follow redirects; supply the final base URL.
@@ -153,9 +157,10 @@ read_catalogues_configuration <- function(path, sources_path = NULL, prompt = FA
 #' # Configure the reference catalogue sources.
 #' catalogue_source
 create_catalogue_source <- function(url, cache = tempfile("form.model-"), headers = NULL, timeout = 60,
-                             max_connections = 4L) {
+                             max_connections = 4L, manifest_basename = "catalogue") {
   require_nonempty_string(url, "url")
   require_nonempty_string(cache, "cache")
+  check_manifest_basename(manifest_basename)
   if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) ||
       !is.finite(timeout) || timeout <= 0) stop("timeout must be a positive number.", call. = FALSE)
   if (!is.numeric(max_connections) || length(max_connections) != 1L ||
@@ -174,7 +179,9 @@ create_catalogue_source <- function(url, cache = tempfile("form.model-"), header
   if (!is.function(headers)) resolve_http_headers(headers)
   structure(list(url = url, cache = path.expand(cache), remote = remote,
                  headers = headers, timeout = timeout,
-                 max_connections = as.integer(max_connections)), class = "catalogue_source")
+                 max_connections = as.integer(max_connections),
+                 manifest_basename = manifest_basename),
+                 class = "catalogue_source")
 }
 
 #' Print a catalogue source without authentication details
@@ -270,8 +277,9 @@ read_catalogue_manifest <- function(source, offline = FALSE) {
   if (!dir.create(lock, showWarnings = FALSE))
     stop("Reference cache is busy: ", directory, ".", call. = FALSE)
   on.exit(unlink(lock, recursive = TRUE), add = TRUE)
-  metadata_name <- "catalogue.yaml"
-  csv_name <- "catalogue.csv"
+  manifest_basename <- catalogue_source_manifest_basename(source)
+  metadata_name <- paste0(manifest_basename, ".yaml")
+  csv_name <- paste0(manifest_basename, ".csv")
   pointer <- file.path(directory, metadata_name)
   if (offline) {
     if (!file.exists(pointer)) stop("No cached catalogue is available.", call. = FALSE)

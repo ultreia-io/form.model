@@ -4,10 +4,11 @@
 #'   columns: `domain`, `id`, `csv_path`, `version` and `updated_at`.
 #'   Table paths are relative to the directory containing this file.
 #'   Use the ID `_aliases_` and domain `catalogue` for a catalogue alias table.
+#' @inheritParams create_catalogue_source
 #' @return The catalogue directory, invisibly. Pass it to
 #'   [create_catalogue_source()] to read the tables with [load_catalogue_tables()].
-#' @details Writes or replaces `catalogue.csv` and `catalogue.yaml` beside the
-#'   input inventory. Both record the same UTC publication time. The CSV records
+#' @details Writes or replaces the CSV and YAML manifest files beside the input
+#'   inventory. Both record the same UTC publication time. The CSV records
 #'   each table's SHA-256 checksum. The YAML records the checksum of the
 #'   generated CSV. Table versions and update dates come from the input.
 #' @examples
@@ -20,13 +21,16 @@
 #' create_catalogue(tables_path)
 #' unlink(directory, recursive = TRUE)
 #' @export
-create_catalogue <- function(tables_path) {
+create_catalogue <- function(tables_path, manifest_basename = "catalogue") {
   require_nonempty_string(tables_path, "tables_path")
+  check_manifest_basename(manifest_basename)
   tables_path <- normalizePath(tables_path, winslash = "/", mustWork = TRUE)
   directory <- dirname(tables_path)
-  outputs <- file.path(directory, c("catalogue.csv", "catalogue.yaml"))
-  if (tolower(basename(tables_path)) %in% basename(outputs) || any(dir.exists(outputs)))
-    stop("Reserve catalogue.csv and catalogue.yaml for the generated files.", call. = FALSE)
+  filenames <- paste0(manifest_basename, c(".csv", ".yaml"))
+  outputs <- file.path(directory, filenames)
+  if (tolower(basename(tables_path)) %in% tolower(filenames) || any(dir.exists(outputs)))
+    stop("Reserve ", filenames[1L], " and ", filenames[2L], " for the generated files.",
+         call. = FALSE)
 
   stage <- file.path(directory, ".create-catalogue")
   if (!dir.create(stage, showWarnings = FALSE))
@@ -39,7 +43,7 @@ create_catalogue <- function(tables_path) {
     stop("Supply at least one table with columns: ", paste(columns, collapse = ", "), call. = FALSE)
   tables <- tables[columns]
   check_catalogue_relative_paths(tables$csv_path)
-  if (any(tolower(tables$csv_path) %in% basename(outputs)))
+  if (any(tolower(tables$csv_path) %in% tolower(filenames)))
     stop("A table cannot use a generated catalogue file.", call. = FALSE)
   paths <- normalizePath(file.path(directory, tables$csv_path), winslash = "/", mustWork = TRUE)
   if (any(!startsWith(paths, paste0(sub("/$", "", directory), "/"))) ||
@@ -54,7 +58,7 @@ create_catalogue <- function(tables_path) {
   writeLines(c(sprintf('published_at: "%s"', tables$published_at[1L]),
                sprintf('sha256: "%s"', compute_file_sha256(staged[1L]))), staged[2L])
 
-  previous <- file.path(stage, "previous.csv")
+  previous <- tempfile("previous-", tmpdir = stage)
   had_manifest <- file.exists(outputs[1L])
   if (had_manifest && !file.copy(outputs[1L], previous))
     stop("Cannot preserve the previous catalogue inventory.", call. = FALSE)

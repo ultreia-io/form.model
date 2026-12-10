@@ -457,6 +457,21 @@ read_catalogue_csv <- function(path) {
   result
 }
 
+check_manifest_basename <- function(manifest_basename) {
+  require_nonempty_string(manifest_basename, "manifest_basename")
+  if (!grepl("^[A-Za-z0-9][A-Za-z0-9_-]*\\z", manifest_basename, perl = TRUE) ||
+      grepl("^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$", toupper(manifest_basename))) {
+    stop("manifest_basename must be a portable file name without an extension. ",
+         "Use letters, digits, underscores and hyphens, starting with a letter or digit.",
+         call. = FALSE)
+  }
+}
+
+catalogue_source_manifest_basename <- function(source) {
+  name <- source[["manifest_basename"]]
+  if (is.null(name)) "catalogue" else name
+}
+
 # Cache management -----------------------------------------------------------
 
 #' Resolve the source-specific cache directory
@@ -469,7 +484,13 @@ resolve_catalogue_cache_directory <- function(source) {
   if (!source$remote) label <- basename(source$url)
   label <- sub("-+$", "", gsub("[^A-Za-z0-9._-]+", "-", label))
   label <- substr(label, 1L, 80L)
-  key <- substr(digest::digest(source$url, algo = "sha256", serialize = FALSE), 1L, 12L)
+  manifest_basename <- catalogue_source_manifest_basename(source)
+  hash <- if (manifest_basename == "catalogue") {
+    digest::digest(source$url, algo = "sha256", serialize = FALSE)
+  } else {
+    digest::digest(list(source$url, manifest_basename), algo = "sha256")
+  }
+  key <- substr(hash, 1L, 12L)
   file.path(source$cache, paste0(label, "--", key))
 }
 
