@@ -1,6 +1,6 @@
 # Serve packaged catalogue bytes through mocked form.model downloads, without network access.
-mock_reference_downloads <- function(failure = NULL, envir = parent.frame()) {
-  fixture_directory <- system.file("examples", "survey", "catalogues", "target", "code_lists", package = "form.model")
+mock_reference_downloads <- function(failure = NULL, envir = parent.frame(),
+                                     fixture_directory = file.path(survey_catalogue_directory(), "code_lists")) {
   requests <- new.env(parent = emptyenv())
   requests$batches <- list()
   requests$files <- character()
@@ -40,6 +40,42 @@ test_that("remote tables retain requested order and can be reused offline", {
   expect_false(any(file.exists(requests$files)))
   expect_identical(load_catalogue_tables(c("stations", "observers"), source, offline = TRUE)$data,
     reference_tables$data)
+})
+
+test_that("catalogues at the same URL have independent offline caches", {
+  directory <- withr::local_tempdir()
+  writeLines(c("code", "001"), file.path(directory, "stations.csv"))
+  writeLines(c("code", "002"), file.path(directory, "selected-stations.csv"))
+  inventory <- file.path(directory, "tables.csv")
+  header <- "domain,id,csv_path,version,updated_at"
+  writeLines(c(header, "survey,stations,stations.csv,1,"), inventory)
+  create_catalogue(inventory)
+  writeLines(c(header, "survey,stations,selected-stations.csv,2,"), inventory)
+  create_catalogue(inventory, manifest_basename = "survey-catalogue")
+
+  url <- "https://example.org/"
+  cache <- file.path(directory, "cache")
+  sources_path <- configuration_yaml(list(schema_version = "1.0.0", catalogues = list(
+    code_lists = list(url = url, cache = cache),
+    registries = list(url = url, cache = cache, manifest_basename = "survey-catalogue")
+  )))
+  sources <- read_survey_catalogues(sources_path)$catalogues
+  default <- sources$code_lists$source
+  selected <- sources$registries$source
+  requests <- mock_reference_downloads(fixture_directory = directory)
+
+  default_tables <- load_catalogue_tables("stations", default)
+  expect_identical(default_tables$data$stations$code, "001")
+  expect_error(read_catalogue_manifest(selected, offline = TRUE), "No cached catalogue")
+  selected_tables <- load_catalogue_tables("stations", selected)
+  expect_identical(selected_tables$data$stations$code, "002")
+  expect_false(identical(dirname(default_tables$paths), dirname(selected_tables$paths)))
+
+  default[["manifest_basename"]] <- NULL
+  request_count <- length(requests$files)
+  expect_identical(load_catalogue_tables("stations", default, offline = TRUE), default_tables)
+  expect_identical(load_catalogue_tables("stations", selected, offline = TRUE), selected_tables)
+  expect_length(requests$files, request_count)
 })
 
 test_that("remote downloads respect the configured batch size", {

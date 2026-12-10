@@ -85,3 +85,36 @@ test_that("failure to publish metadata rolls back new and existing inventories",
   expect_identical(vapply(outputs, compute_file_sha256, character(1)), before)
   expect_false(dir.exists(file.path(directory, ".create-catalogue")))
 })
+
+test_that("a custom manifest basename excludes paths and generated filenames", {
+  directory <- withr::local_tempdir()
+  input <- file.path(directory, "tables.csv")
+  header <- "domain,id,csv_path,version,updated_at"
+  writeLines(c(header, "survey,stations,survey-catalogue.yaml,1,"), input)
+
+  for (name in c("../catalogue", "catalogue.csv", "catalogue\n", "NUL")) {
+    expect_error(create_catalogue(input, manifest_basename = name), "portable file name")
+    expect_error(create_catalogue_source(directory, manifest_basename = name), "portable file name")
+  }
+  expect_error(create_catalogue(input, manifest_basename = "survey-catalogue"),
+    "cannot use a generated catalogue file")
+  reserved <- file.path(directory, "survey-catalogue.csv")
+  writeLines(header, reserved)
+  expect_error(create_catalogue(reserved, manifest_basename = "survey-catalogue"),
+    "Reserve survey-catalogue.csv")
+  expect_identical(readLines(reserved), header)
+})
+
+test_that("a custom manifest can be replaced without colliding with its backup", {
+  directory <- withr::local_tempdir()
+  input <- file.path(directory, "tables.csv")
+  stations <- file.path(directory, "stations.csv")
+  writeLines(c("domain,id,csv_path,version,updated_at", "survey,stations,stations.csv,1,"), input)
+  writeLines(c("code", "001"), stations)
+  create_catalogue(input, manifest_basename = "previous")
+  writeLines(c("code", "002"), stations)
+  create_catalogue(input, manifest_basename = "previous")
+
+  source <- create_catalogue_source(directory, manifest_basename = "previous")
+  expect_identical(load_catalogue_tables("stations", source)$data$stations$code, "002")
+})
