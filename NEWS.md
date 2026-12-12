@@ -1,3 +1,11 @@
+# form.model 0.13.0
+
+* Set a lower bound from another field with `minimum_field`.
+* Set `exclusive: true` on any of the four bounds to exclude equality. Bounds remain inclusive by default.
+* Pass an alias CSV to `create_catalogue()` with `aliases_path` to register it with its checksum.
+* Install `askpass` with the package for interactive catalogue authentication.
+* Reuse the checked source package across platform checks, site deployment and releases.
+
 # form.model 0.12.0
 
 * Create a catalogue from a CSV table inventory with `create_catalogue()`.
