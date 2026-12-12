@@ -9,6 +9,7 @@ Keep runtime dependencies minimal. Tests and examples must work offline without 
 Edit YAML artifacts once. Edit `README.md` directly. Edit roxygen comments, then regenerate and commit `man/*.Rd` and `NAMESPACE`.
 
 Run the commands in [DEVELOPMENT.md](DEVELOPMENT.md) before requesting review.
+See [CI workflows](https://github.com/ultreia-io/form.model/blob/develop/.github/CI.md) for the checks, site deployment and release process.
 
 Add behavioural tests for contract changes and describe compatibility in NEWS.
 
