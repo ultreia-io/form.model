@@ -29,6 +29,7 @@ test_that("mapping schema rejects unsupported versions and malformed structures"
     missing_version = function(x) { x$schema_version <- NULL; x },
     unsupported_version = function(x) { x$schema_version <- "2.0.0"; x },
     numeric_version = function(x) { x$schema_version <- 1; x },
+    empty_catalogue_name = function(x) { x$catalogues$source$catalogue <- ""; x },
     unknown_property = function(x) { x$mappings$stations$mode <- "direct"; x },
     conflicting_sources = function(x) { x$mappings$stations$source$property <- "name"; x },
     empty_mappings = function(x) { x$mappings <- list(); x },
@@ -38,7 +39,8 @@ test_that("mapping schema rejects unsupported versions and malformed structures"
     missing_lookup = function(x) { x$catalogues$source$lookup <- NULL; x }
   )
   expected <- c(missing_version = "missing required property schema_version", unsupported_version = "unsupported value",
-    numeric_version = "expected string", unknown_property = "unsupported property mode",
+    numeric_version = "expected string", empty_catalogue_name = "must not be empty",
+    unknown_property = "unsupported property mode",
     conflicting_sources = "mutually exclusive", empty_mappings = "requires at least",
     empty_alternatives = "expected exactly one", scalar_mapping = "expected exactly one",
     missing_table = "missing required property table", missing_lookup = "lookups must be declared")

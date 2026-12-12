@@ -15,7 +15,8 @@ test_that("text lookup retains leading zeros and missing results", {
     list(c(1L, 4L), 2L, 3L, integer(), integer(), integer()))
 })
 
-test_that("lookup inputs must be plain text", {
+test_that("lookup inputs must be plain text and searches require an index", {
+  expect_error(find_matching_row_indices("A", "A"), "Use build_lookup_index() first", fixed = TRUE)
   expect_error(build_lookup_index(list(list("A"))), "Malformed reference keys")
   expect_error(build_lookup_index(factor("A")), "Malformed reference keys")
   expect_error(find_matching_row_indices(build_lookup_index("A"), list(list("A"))),
@@ -68,4 +69,17 @@ test_that("saving invalid catalogues preserves an existing RDS", {
   expect_error(write_catalogues(list(stations = data.frame(code = "001")), path),
     "catalogues must contain prepared lookup indexes")
   expect_identical(readRDS(path), "previous")
+})
+
+test_that("a failed catalogue write removes the temporary RDS", {
+  directory <- withr::local_tempdir()
+  path <- file.path(directory, "catalogues.rds")
+  dir.create(path)
+  writeLines("keep", file.path(path, "marker"))
+  catalogues <- list(stations = build_lookup_index("001"))
+
+  expect_error(suppressWarnings(write_catalogues(catalogues, path)),
+    "Cannot save catalogues to", fixed = TRUE)
+  expect_identical(readLines(file.path(path, "marker")), "keep")
+  expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "catalogues.rds")
 })
