@@ -3,14 +3,19 @@
 #' @param tables_path Path to a UTF-8 CSV with one row per table and five
 #'   columns: `domain`, `id`, `csv_path`, `version` and `updated_at`.
 #'   Table paths are relative to the directory containing this file.
-#'   Use the ID `_aliases_` and domain `catalogue` for a catalogue alias table.
 #' @inheritParams create_catalogue_source
+#' @param aliases_path Optional path to a CSV with columns `table`, `column`,
+#'   `alias` and `canonical`. The path is relative to the directory containing
+#'   `tables_path`.
 #' @return The catalogue directory, invisibly. Pass it to
 #'   [create_catalogue_source()] to read the tables with [load_catalogue_tables()].
 #' @details Writes or replaces the CSV and YAML manifest files beside the input
 #'   inventory. Both record the same UTC publication time. The CSV records
 #'   each table's SHA-256 checksum. The YAML records the checksum of the
 #'   generated CSV. Table versions and update dates come from the input.
+#'   When `aliases_path` is supplied, the function adds the reserved
+#'   `_aliases_` entry with its checksum. An inventory can also declare an
+#'   `_aliases_` row with domain `catalogue` when `aliases_path` is omitted.
 #' @examples
 #' directory <- tempfile()
 #' dir.create(directory)
@@ -21,7 +26,7 @@
 #' create_catalogue(tables_path)
 #' unlink(directory, recursive = TRUE)
 #' @export
-create_catalogue <- function(tables_path, manifest_basename = "catalogue") {
+create_catalogue <- function(tables_path, manifest_basename = "catalogue", aliases_path = NULL) {
   require_nonempty_string(tables_path, "tables_path")
   check_manifest_basename(manifest_basename)
   tables_path <- normalizePath(tables_path, winslash = "/", mustWork = TRUE)
@@ -42,6 +47,15 @@ create_catalogue <- function(tables_path, manifest_basename = "catalogue") {
   if (!setequal(names(tables), columns) || !nrow(tables))
     stop("Supply at least one table with columns: ", paste(columns, collapse = ", "), call. = FALSE)
   tables <- tables[columns]
+  if (!is.null(aliases_path)) {
+    require_nonempty_string(aliases_path, "aliases_path")
+    if ("_aliases_" %in% tables$id)
+      stop("Supply aliases_path or an _aliases_ inventory row.", call. = FALSE)
+    tables <- rbind(tables, data.frame(
+      domain = "catalogue", id = "_aliases_", csv_path = aliases_path,
+      version = "", updated_at = ""
+    ))
+  }
   check_catalogue_relative_paths(tables$csv_path)
   if (any(tolower(tables$csv_path) %in% tolower(filenames)))
     stop("A table cannot use a generated catalogue file.", call. = FALSE)
