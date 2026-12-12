@@ -114,6 +114,24 @@ local_station_matches[c("code", "name")]
 
 Code `"001"` identifies **North station**.
 
+The survey catalogue also accepts `"OLD-STATION"` as an alias. Search for it using the same lookup.
+
+```{r find-local-station-by-alias}
+local_station_alias_matches <- find_catalogue_records(
+  catalogues = local_form_catalogues,
+  lookup_key = "code_lists/stations/code",
+  value = "OLD-STATION"
+)
+```
+
+Display the code and name returned for the alias.
+
+```{r show-local-station-alias}
+local_station_alias_matches[c("code", "name")]
+```
+
+Both searches return `"001"`, **North station**. See [Catalogue aliases](https://ultreia-io.github.io/form.model/03-catalogues.html#catalogue-aliases) for how the catalogue declares this alias.
+
 ## 4. Use a remote source {#use-remote-sources}
 
 > Find the same station using the survey catalogues hosted online.

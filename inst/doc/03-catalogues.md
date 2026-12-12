@@ -176,7 +176,40 @@ tables:
   regions: code
 ```
 
-## 6 Catalogue sources {#catalogue-sources}
+## 6 Catalogue aliases {#catalogue-aliases}
+
+A catalogue can provide an optional CSV of aliases so that a lookup can accept an alternative spelling or an older code and return the existing record.
+
+Table: Syntax of the alias CSV
+
+| Column      | Purpose                                              |
+| ----------- | ---------------------------------------------------- |
+| `table`     | Identifies the table in the catalogue manifest.       |
+| `column`    | Names the column used by the lookup.                 |
+| `alias`     | Gives the alternative value the lookup accepts.      |
+| `canonical` | Gives the existing value in that column.             |
+
+Use the four columns in this order. Each value must be non-empty, and each combination of table, column and alias must appear only once.
+
+For example, the [survey’s alias CSV](../examples/survey/catalogues/target/code_lists/catalogue_aliases.csv) lets the lookup on `stations.code` find station `001` when the input is `OLD-STATION`.
+
+```csv
+table,column,alias,canonical
+stations,code,OLD-STATION,001
+```
+
+The CSV manifest lists the alias file under the reserved ID `_aliases_` in the `catalogue` domain. The `csv_path` column identifies the file and `sha256` records the checksum verified when it is loaded.
+
+For example, the [survey’s CSV manifest](../examples/survey/catalogues/target/code_lists/catalogue.csv) contains this entry.
+
+```csv
+domain,id,csv_path,version,updated_at,published_at,sha256
+catalogue,_aliases_,catalogue_aliases.csv,1.0.0,2026-11-12,2026-11-12T07:54:03Z,04508d79bf587059d1cf52019cca783bbba034206efd7343609110d0a34c1fe7
+```
+
+When you pass an alias CSV to `create_catalogue()` through `aliases_path`, the function adds this entry and computes the checksum automatically.
+
+## 7 Catalogue sources {#catalogue-sources}
 
 A source tells the reader where to retrieve a catalogue and which pair of manifest files to use.
 
@@ -200,7 +233,7 @@ Use `!env NAME` for any string setting in this table (`url`, `manifest_basename`
 
 Use distinct variable names for sources that need different credentials. Prompted values stay in memory until R closes. Reading prepared catalogues from an RDS file requires no registry password.
 
-### 6.1 Location (`url`) {#source-url}
+### 7.1 Location (`url`) {#source-url}
 
 Use an HTTP(S) base URL for a hosted catalogue or a directory path for a local catalogue. Relative paths start from the directory containing `catalogues-sources.yaml`.
 
@@ -212,7 +245,7 @@ catalogues:
     url: code_lists/
 ```
 
-### 6.2 Manifest name (`manifest_basename`) {#source-manifest-basename}
+### 7.2 Manifest name (`manifest_basename`) {#source-manifest-basename}
 
 Set the common name of the YAML and CSV manifest files, without their extensions.
 Use letters, digits, underscores and hyphens, starting with a letter or digit.
@@ -231,7 +264,7 @@ catalogues:
 >
 > Omit `manifest_basename` to load `catalogue.yaml` and `catalogue.csv`.
 
-### 6.3 Cache (`cache`) {#source-cache}
+### 7.3 Cache (`cache`) {#source-cache}
 
 Set a local cache path to reuse retrieved files across R sessions. A relative cache path starts from the directory containing `catalogues-sources.yaml`. Each combination of source URL and manifest name has its own cache subdirectory.
 
@@ -248,7 +281,7 @@ catalogues:
 >
 > You can omit `cache` to use a temporary directory for the current R session.
 
-### 6.4 Account (`user`) {#source-authentication}
+### 7.4 Account (`user`) {#source-authentication}
 
 Use a non-empty username for an authenticated HTTPS source. Supply `user` and `password` together.
 
@@ -262,13 +295,13 @@ catalogues:
     password: !env REGISTRY_PASSWORD
 ```
 
-### 6.5 Password (`password`) {#source-password}
+### 7.5 Password (`password`) {#source-password}
 
 Use a non-empty string or an environment reference.
 
 The example above reads the password from `REGISTRY_PASSWORD` using the resolution order described under [Catalogue sources](#catalogue-sources).
 
-### 6.6 Request timeout (`timeout`) {#source-download-settings}
+### 7.6 Request timeout (`timeout`) {#source-download-settings}
 
 Set a positive number of seconds for each request.
 
@@ -286,7 +319,7 @@ catalogues:
 >
 > You can omit `timeout` to use 60 seconds.
 
-### 6.7 Concurrent downloads (`max_connections`) {#source-max-connections}
+### 7.7 Concurrent downloads (`max_connections`) {#source-max-connections}
 
 Set an integer of at least `1` to limit how many CSV downloads can run at once.
 
@@ -294,6 +327,6 @@ Set an integer of at least `1` to limit how many CSV downloads can run at once.
 >
 > You can omit `max_connections` to allow up to four concurrent CSV downloads.
 
-## 7 Saved catalogues {#saved-catalogues}
+## 8 Saved catalogues {#saved-catalogues}
 
 Prepare the lookups required by one or more models with `prepare_form_catalogues()`. The cache keeps verified downloads for future preparations. To reuse a particular set of records, aliases and lookup settings, save the prepared object with `write_catalogues()`. Reading that RDS file requires only `readRDS()`. Its `created_at` attribute records when the file was written, in UTC.
