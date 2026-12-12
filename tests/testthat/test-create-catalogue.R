@@ -118,3 +118,31 @@ test_that("a custom manifest can be replaced without colliding with its backup",
   source <- create_catalogue_source(directory, manifest_basename = "previous")
   expect_identical(load_catalogue_tables("stations", source)$data$stations$code, "002")
 })
+
+test_that("a supplied alias file is registered with its checksum", {
+  directory <- withr::local_tempdir()
+  dir.create(file.path(directory, "aliases"))
+  aliases_path <- "aliases/stations.csv"
+  writeLines(c("table,column,alias,canonical", "stations,code,OLD-001,001"),
+    file.path(directory, aliases_path))
+  writeLines(c("code", "001"), file.path(directory, "stations.csv"))
+  input <- file.path(directory, "tables.csv")
+  inventory <- c("domain,id,csv_path,version,updated_at", "survey,stations,stations.csv,1,")
+  writeLines(inventory, input)
+
+  create_catalogue(input, aliases_path = aliases_path)
+  source <- create_catalogue_source(directory, cache = withr::local_tempdir())
+  loaded <- load_catalogue_tables("stations", source)
+  entry <- loaded$catalogue[loaded$catalogue$id == "_aliases_", ]
+  expect_identical(entry$csv_path, aliases_path)
+  expect_identical(entry$domain, "catalogue")
+  expect_identical(entry$sha256, compute_file_sha256(file.path(directory, aliases_path)))
+  expect_identical(entry$published_at, loaded$publication$published_at)
+  expect_identical(find_matching_row_indices(build_lookup_index(loaded$data$stations, "code"), "OLD-001"),
+    list(1L))
+  expect_identical(readLines(input), inventory)
+
+  writeLines(c(inventory, "catalogue,_aliases_,aliases/stations.csv,,"), input)
+  expect_error(create_catalogue(input, aliases_path = aliases_path),
+    "Supply aliases_path or an _aliases_ inventory row.", fixed = TRUE)
+})
