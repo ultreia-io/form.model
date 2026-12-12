@@ -92,7 +92,16 @@ Load `form.model` at the start of each R session where you use it.
 library(form.model)
 ```
 
-## Guides
+## Documentation
+
+### Reference
+
+- [Terminology](https://ultreia-io.github.io/form.model/01-terminology.html) — definitions used across the package and its guides.
+- YAML specifications for [form models](https://ultreia-io.github.io/form.model/02-form-model.html), [catalogues](https://ultreia-io.github.io/form.model/03-catalogues.html) and [catalogue mappings](https://ultreia-io.github.io/form.model/04-catalogues-mapping.html).
+- [R API reference](https://ultreia-io.github.io/form.model/reference/index.html) — functions, arguments and return values.
+- [Example files and schemas](https://ultreia-io.github.io/form.model/05-example-files-and-schemas.html) — download the survey workbook, YAML definitions and schemas.
+
+### Guides
 
 - [01 - Use a form model](https://ultreia-io.github.io/form.model/articles/guide-01-use-form-model.html) — load the survey model and find a sheet and a field.
 - [02 - Use catalogues with a form](https://ultreia-io.github.io/form.model/articles/guide-02-use-catalogues.html) — search the survey catalogues and configure remote sources.
@@ -100,11 +109,11 @@ library(form.model)
 - [04 - Create a form model](https://ultreia-io.github.io/form.model/articles/guide-04-create-form-model.html) — write and check a model for your own workbook.
 - [05 - Create a catalogue](https://ultreia-io.github.io/form.model/articles/guide-05-create-catalogue.html) — generate a catalogue from your CSV tables and read it back.
 
-- [API
-  reference](https://ultreia-io.github.io/form.model/reference/index.html)
-- [Contributing](https://ultreia-io.github.io/form.model/CONTRIBUTING.html) and [maintenance](https://ultreia-io.github.io/form.model/DEVELOPMENT.html)
+### For developers
 
-Download the [example files and schemas](https://ultreia-io.github.io/form.model/05-example-files-and-schemas.html).
+- [Contributing](https://ultreia-io.github.io/form.model/CONTRIBUTING.html) — prepare and submit a change.
+- [Maintainer guide](https://ultreia-io.github.io/form.model/DEVELOPMENT.html) — run local checks and prepare a release.
+- [CI workflows](https://ultreia-io.github.io/form.model/CI.html) — follow the platform checks, site deployment and release workflows.
 
 ## Related packages
 
