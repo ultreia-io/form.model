@@ -18,8 +18,8 @@ URL: https://ultreia-io.github.io/form.model/,
 BugReports: https://github.com/ultreia-io/form.model/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: base64enc, curl, digest, stats, utils, yaml (>= 2.3.10)
-Suggests: askpass, knitr, rmarkdown, testthat (>= 3.0.0), withr
+Imports: askpass, base64enc, curl, digest, stats, utils, yaml (>= 2.3.10)
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0), withr
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
