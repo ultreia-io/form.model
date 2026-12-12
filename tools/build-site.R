@@ -16,13 +16,15 @@ local({
   if (!all(copied)) stop("Could not prepare the Markdown pages.", call. = FALSE)
 
   pkgdown::clean_site(site, force = TRUE)
-  pkgdown::build_site(site, new_process = FALSE, install = TRUE, preview = FALSE)
+  pkgdown::build_site(site, new_process = FALSE, preview = FALSE,
+    install = getOption("pkgdown.install", TRUE))
 })
 
 # Publish the packaged schemas and examples with their original paths.
 resource_directories <- c("schema", "examples")
 if (!all(file.copy(file.path("inst", resource_directories), "docs", recursive = TRUE)))
   stop("Could not copy the package downloads into the website.", call. = FALSE)
+
 
 # Bundle the same resources for downloading together.
 package_version <- read.dcf("DESCRIPTION", fields = "Version")[[1L]]

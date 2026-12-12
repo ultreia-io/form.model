@@ -94,6 +94,20 @@ definitions:
         ref: enum_values
       ignore_case:
         ref: boolean
+  numeric_bound:
+    type: mapping
+    shorthand: {ref: number}
+    required: [value]
+    properties:
+      value: {ref: number}
+      exclusive: {ref: boolean}
+  field_bound:
+    type: mapping
+    shorthand: {ref: id}
+    required: [field]
+    properties:
+      field: {ref: id}
+      exclusive: {ref: boolean}
   field:
     type: mapping
     required:
@@ -114,14 +128,16 @@ definitions:
         ref: id
       enum:
         ref: field_enum
-      # Numeric bounds are inclusive. Integer fields require integral bounds.
+      # Numeric bounds are inclusive by default. Integer fields require integral bounds.
       minimum:
-        ref: number
+        ref: numeric_bound
       maximum:
-        ref: number
+        ref: numeric_bound
       # Names a field on the same sheet with the same numeric type.
+      minimum_field:
+        ref: field_bound
       maximum_field:
-        ref: id
+        ref: field_bound
       sequence:
         ref: sequence_rule
       # A PCRE expression for string, email, date or datetime values.

@@ -126,7 +126,9 @@ test_that("offline catalogue reads reject missing or corrupted inventory bytes w
   })
 })
 
-test_that("catalogue retrieval requires a source object", {
+test_that("catalogue retrieval validates offline mode and the source", {
+  source <- create_catalogue_source(survey_catalogue_directory(), withr::local_tempdir())
+  expect_error(read_catalogue_manifest(source, offline = NA), "offline must be TRUE or FALSE.", fixed = TRUE)
   expect_error(read_catalogue_manifest(list(url = "https://example.org/")), "Expected a catalogue_source")
 })
 

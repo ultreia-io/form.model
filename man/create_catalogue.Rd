@@ -4,17 +4,24 @@
 \alias{create_catalogue}
 \title{Create a catalogue from a table inventory}
 \usage{
-create_catalogue(tables_path, manifest_basename = "catalogue")
+create_catalogue(
+  tables_path,
+  manifest_basename = "catalogue",
+  aliases_path = NULL
+)
 }
 \arguments{
 \item{tables_path}{Path to a UTF-8 CSV with one row per table and five
 columns: \code{domain}, \code{id}, \code{csv_path}, \code{version} and \code{updated_at}.
-Table paths are relative to the directory containing this file.
-Use the ID \verb{_aliases_} and domain \code{catalogue} for a catalogue alias table.}
+Table paths are relative to the directory containing this file.}
 
 \item{manifest_basename}{Common name of the YAML and CSV manifest files,
 without extensions. Defaults to \code{catalogue}. Use letters, digits, underscores
 and hyphens, starting with a letter or digit.}
+
+\item{aliases_path}{Optional path to a CSV with columns \code{table}, \code{column},
+\code{alias} and \code{canonical}. The path is relative to the directory containing
+\code{tables_path}.}
 }
 \value{
 The catalogue directory, invisibly. Pass it to
@@ -28,6 +35,9 @@ Writes or replaces the CSV and YAML manifest files beside the input
 inventory. Both record the same UTC publication time. The CSV records
 each table's SHA-256 checksum. The YAML records the checksum of the
 generated CSV. Table versions and update dates come from the input.
+When \code{aliases_path} is supplied, the function adds the reserved
+\verb{_aliases_} entry with its checksum. An inventory can also declare an
+\verb{_aliases_} row with domain \code{catalogue} when \code{aliases_path} is omitted.
 }
 \examples{
 directory <- tempfile()

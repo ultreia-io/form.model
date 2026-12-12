@@ -129,3 +129,28 @@ form.model::read_catalogue_manifest(
 ```
 
 For a hosted catalogue, set the same `manifest_basename` in [`catalogues-sources.yaml`](https://ultreia-io.github.io/form.model/03-catalogues.html#source-manifest-basename).
+
+## 5. Include an alias file (optional)
+
+Save `station-aliases.csv` beside `tables.csv` to let a lookup accept an older station code:
+
+```csv
+table,column,alias,canonical
+stations,code,OLD-001,001
+```
+
+```{r alias-file, include=FALSE}
+writeLines(c("table,column,alias,canonical", "stations,code,OLD-001,001"),
+           file.path(guide_directory, "station-aliases.csv"))
+```
+
+Pass the alias file path relative to `tables.csv`.
+
+```{r}
+form.model::create_catalogue(
+  tables_path = "survey-catalogue/tables.csv",
+  aliases_path = "station-aliases.csv"
+)
+```
+
+`create_catalogue()` adds the `_aliases_` entry and its SHA-256 checksum automatically. The existing table inventory stays the same.

@@ -25,6 +25,20 @@ test_that("schema rejects missing, unsupported and mistyped properties", {
   expect_bad(d, ".location", "pattern")
 })
 
+test_that("the schema checks sheet names, form versions, and first data rows", {
+  model <- definition()
+  model$form$version <- ""
+  expect_bad(model, "$.form.version", "must not be empty")
+
+  model <- definition()
+  model$sheets$Observations$layout$start_row <- 0L
+  expect_bad(model, "$.sheets.Observations.layout.start_row", "must be >= 1")
+
+  model <- definition()
+  names(model$sheets)[names(model$sheets) == "Notes"] <- "Notes and comments"
+  expect_bad(model, "$.sheets.Notes and comments", "key does not match the required pattern")
+})
+
 test_that("model consistency is checked without a top-level catalogue declaration", {
   d <- definition(); d$references <- list()
   expect_bad(d, "$.references", "unsupported property")
@@ -300,6 +314,26 @@ test_that("invalid maximum_field declarations identify the constrained field in 
   }
 
   writeLines(c(header, "      amount: {type: string, maximum_field: limit}"), path)
-  expect_error(read_form_model(path), "$.sheets.Records.fields.amount: numeric bounds require a numeric field",
+  expect_error(read_form_model(path), "$.sheets.Records.fields.amount.maximum_field: maximum_field requires a numeric field",
     class = "model_form_error", fixed = TRUE)
+})
+
+test_that("YAML bounds check companion types, exclusive endpoints and enum values", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model_with <- function(properties) {
+    writeLines(c('schema_version: "1.0.0"', 'form: {id: survey, version: "1", kind: workbook}',
+      "sheets:", "  Counts:", "    layout: {kind: table, start_row: 1}", "    fields:",
+      "      start: {type: integer}", "      length: {type: number}",
+      paste0("      end: {type: integer, ", properties, "}")), path)
+    read_form_model(path)
+  }
+  model <- model_with("minimum_field: {field: start, exclusive: true}")
+  expect_identical(get_form_field(model, "Counts.end")$minimum_field$field, "start")
+  expect_error(model_with("minimum_field: length"), "same type")
+  expect_error(model_with("minimum_field: end"), "own minimum_field")
+  expect_error(model_with("minimum_field: missing"), "unknown field")
+  expect_error(model_with("minimum: {value: 1, exclusive: 'true'}"), "expected boolean")
+  expect_error(model_with("maximum: {value: 1.5, exclusive: true}"), "whole numbers")
+  expect_error(model_with("minimum: 2, maximum: {value: 2, exclusive: true}"), "equal bounds")
+  expect_error(model_with("minimum: {value: 2, exclusive: true}, enum: [2]"), "minimum")
 })
