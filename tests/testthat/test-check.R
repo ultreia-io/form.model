@@ -25,6 +25,20 @@ test_that("schema rejects missing, unsupported and mistyped properties", {
   expect_bad(d, ".location", "pattern")
 })
 
+test_that("the schema checks sheet names, form versions, and first data rows", {
+  model <- definition()
+  model$form$version <- ""
+  expect_bad(model, "$.form.version", "must not be empty")
+
+  model <- definition()
+  model$sheets$Observations$layout$start_row <- 0L
+  expect_bad(model, "$.sheets.Observations.layout.start_row", "must be >= 1")
+
+  model <- definition()
+  names(model$sheets)[names(model$sheets) == "Notes"] <- "Notes and comments"
+  expect_bad(model, "$.sheets.Notes and comments", "key does not match the required pattern")
+})
+
 test_that("model consistency is checked without a top-level catalogue declaration", {
   d <- definition(); d$references <- list()
   expect_bad(d, "$.references", "unsupported property")

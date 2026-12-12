@@ -168,3 +168,22 @@ test_that("name matching on an email field identifies the incompatible binding",
   expect_error(resolve_form_catalogue_lookups(as_form_model(model), read_survey_catalogues()),
     "Name matching requires a string field: Metadata.contact_email", fixed = TRUE)
 })
+
+test_that("resolving lookup bindings requires a catalogue configuration", {
+  model <- example_model()
+
+  expect_error(resolve_form_catalogue_lookups(model),
+    "Supply a lookup configuration for unresolved bindings", fixed = TRUE)
+  expect_error(resolve_form_catalogue_lookups(model, list()),
+    "Expected a reference configuration from read_catalogues_configuration().", fixed = TRUE)
+})
+
+test_that("resolved lookups use the catalogue name when no label is supplied", {
+  settings <- yaml::read_yaml(file.path(survey_catalogue_directory(), "catalogues-configuration.yaml"))
+  settings$catalogues$code_lists$label <- NULL
+  configuration <- read_catalogues_configuration(configuration_yaml(settings))
+
+  resolved <- resolve_form_catalogue_lookups(example_model(), configuration)
+  station <- attr(resolved, "reference_lookups")[["code_lists/stations/code"]]
+  expect_identical(station$catalogue_label, "code_lists")
+})

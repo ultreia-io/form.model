@@ -132,3 +132,8 @@ test_that("reading catalogue configuration requires a single nonmissing logical 
       "prompt must be TRUE or FALSE.", fixed = TRUE)
   }
 })
+
+test_that("credential resolution requires a valid environment variable name", {
+  expect_error(resolve_catalogue_environment_value("INVALID-NAME"),
+    "!env must name a valid environment variable.", fixed = TRUE)
+})
