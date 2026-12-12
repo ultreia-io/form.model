@@ -16,7 +16,8 @@ local({
   if (!all(copied)) stop("Could not prepare the Markdown pages.", call. = FALSE)
 
   pkgdown::clean_site(site, force = TRUE)
-  pkgdown::build_site(site, new_process = FALSE, install = TRUE, preview = FALSE)
+  pkgdown::build_site(site, new_process = FALSE, preview = FALSE,
+    install = getOption("form.model.website.install", TRUE))
 })
 
 # Publish the packaged schemas and examples with their original paths.
