@@ -294,37 +294,41 @@ semantic_check <- function(d, add) {
       if (!is.null(constraints$reference) && !field$type %in% c("string", "email")) {
         add(paste0(field_path, ".reference"), "reference requires a string or email field")
       }
-      if (!is.null(constraints$minimum) || !is.null(constraints$maximum)) {
-        if (!field$type %in% c("integer", "number", "latitude", "longitude")) {
-          add(field_path, "numeric bounds require a numeric field")
+      lower <- field[["minimum"]]
+      upper <- field[["maximum"]]
+      lower_open <- is.list(lower) && isTRUE(lower$exclusive)
+      upper_open <- is.list(upper) && isTRUE(upper$exclusive)
+      if (is.list(lower)) lower <- lower$value
+      if (is.list(upper)) upper <- upper$value
+      numeric_types <- c("integer", "number", "latitude", "longitude")
+      if (!is.null(lower) || !is.null(upper)) {
+        if (!field$type %in% numeric_types) add(field_path, "numeric bounds require a numeric field")
+        if (!is.null(lower) && !is.null(upper)) {
+          if (lower > upper) add(paste0(field_path, ".minimum"), "minimum exceeds maximum")
+          else if (lower == upper && (lower_open || upper_open))
+            add(field_path, "equal bounds must both be inclusive")
         }
-        if (!is.null(constraints$minimum) && !is.null(constraints$maximum) &&
-            constraints$minimum > constraints$maximum) {
-          add(paste0(field_path, ".minimum"), "minimum exceeds maximum")
-        }
-        if (field$type == "integer" && any(unlist(constraints[c("minimum", "maximum")]) %% 1 != 0)) {
+        if (field$type == "integer" && any(c(lower, upper) %% 1 != 0))
           add(field_path, "integer bounds must be whole numbers")
-        }
       }
-      maximum_field <- field$maximum_field
-      if (!is.null(maximum_field)) {
-        path <- paste0(field_path, ".maximum_field")
-        numeric_types <- c("integer", "number", "latitude", "longitude")
+      for (kind in intersect(c("minimum_field", "maximum_field"), names(field))) {
+        companion <- field[[kind]]
+        if (is.list(companion)) companion <- companion$field
+        path <- paste0(field_path, ".", kind)
         if (!field$type %in% numeric_types)
-          add(path, "maximum_field requires a numeric field")
-        if (!maximum_field %in% field_names) {
-          add(path, paste0("unknown field: ", maximum_field))
+          add(path, paste(kind, "requires a numeric field"))
+        if (!companion %in% field_names) {
+          add(path, paste0("unknown field: ", companion))
         } else {
-          bound_type <- sheet$fields[[maximum_field]]$type
+          bound_type <- sheet$fields[[companion]]$type
           if (!bound_type %in% numeric_types) {
-            add(path, "maximum_field must reference a numeric field")
+            add(path, paste(kind, "must reference a numeric field"))
           } else if (field$type %in% numeric_types && !identical(field$type, bound_type)) {
-            add(path, paste0("maximum_field must reference a field of the same type (expected ",
+            add(path, paste0(kind, " must reference a field of the same type (expected ",
                              field$type, ", found ", bound_type, ")"))
           }
         }
-        if (maximum_field == field_name)
-          add(path, "field cannot be its own maximum_field")
+        if (companion == field_name) add(path, paste("field cannot be its own", kind))
       }
       if (!is.null(field$sequence)) {
         path <- paste0(field_path, ".sequence")
@@ -374,8 +378,10 @@ semantic_check <- function(d, add) {
           next
         }
         if (is.numeric(value)) {
-          if (!is.null(constraints$minimum) && value < constraints$minimum) add(labels[[j]], "value below minimum")
-          if (!is.null(constraints$maximum) && value > constraints$maximum) add(labels[[j]], "value above maximum")
+          if (!is.null(lower) && value < lower) add(labels[[j]], "value below minimum")
+          if (lower_open && value == lower) add(labels[[j]], "value equals exclusive minimum")
+          if (!is.null(upper) && value > upper) add(labels[[j]], "value above maximum")
+          if (upper_open && value == upper) add(labels[[j]], "value equals exclusive maximum")
         }
         if (is.character(value) && !is.null(constraints$pattern) && pattern_ok &&
             !grepl(constraints$pattern, value, perl = TRUE)) {
