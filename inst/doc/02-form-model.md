@@ -502,9 +502,10 @@ Table: Syntax of field constraints and catalogue bindings
 | [`unique`](#unique)                 | `table`          | All                                          | Requires distinct values across rows.              |
 | [`sequence`](#sequence)             | `table`          | `integer`, `string`                          | Checks consecutive numbering in sheet order.       |
 | [`pattern`](#pattern)               | All              | `string`, `email`, `date`, `datetime`        | Requires a value to match a regular expression.    |
-| [`minimum`](#minimum)               | All              | `integer`, `number`, `latitude`, `longitude` | Sets an inclusive lower bound.                     |
-| [`maximum`](#maximum)               | All              | `integer`, `number`, `latitude`, `longitude` | Sets an inclusive upper bound.                     |
-| [`maximum_field`](#maximum-field)   | All              | `integer`, `number`, `latitude`, `longitude` | Takes an inclusive upper bound from another field. |
+| [`minimum`](#minimum)               | All              | `integer`, `number`, `latitude`, `longitude` | Sets a lower bound.                     |
+| [`maximum`](#maximum)               | All              | `integer`, `number`, `latitude`, `longitude` | Sets an upper bound.                     |
+| [`minimum_field`](#minimum-field)   | All              | `integer`, `number`, `latitude`, `longitude` | Takes a lower bound from another field. |
+| [`maximum_field`](#maximum-field)   | All              | `integer`, `number`, `latitude`, `longitude` | Takes an upper bound from another field. |
 
 Several constraints can apply to the same field.
 
@@ -667,7 +668,9 @@ count:
   minimum: 0
 ```
 
-The count must be greater than or equal to zero.
+The count must be greater than or equal to zero. All four bounds allow equality by default. Set `exclusive: true` to require a strict comparison.
+
+For example, `minimum: {value: 0, exclusive: true}` requires a positive value.
 
 ### 10.8 Maximum value (`maximum`) {#maximum}
 
@@ -681,13 +684,27 @@ humidity_percentage:
 
 In this example, the percentage must be less than or equal to 100%.
 
-If you declare both `minimum` and `maximum`, the minimum must be less than or equal to the maximum.
+Use `maximum: {value: 100, exclusive: true}` to require a value below 100.
 
-### 10.9 Upper limit from another field (`maximum_field`) {#maximum-field}
+If you declare both `minimum` and `maximum`, the minimum must be less than or equal to the maximum. Equal bounds must both be inclusive.
+
+### 10.9 Lower limit from another field (`minimum_field`) {#minimum-field}
+
+Use another field on the same sheet with the same numeric type as the lower bound. The comparison uses supplied, valid values from the same record.
+
+```yaml
+end_depth:
+  type: number
+  minimum_field: {field: start_depth, exclusive: true}
+```
+
+Here the end depth must exceed the start depth. Use `minimum_field: start_depth` to allow equal depths.
+
+### 10.10 Upper limit from another field (`maximum_field`) {#maximum-field}
 
 Set `maximum_field` to the name of another field on the same sheet with the same numeric type.
 
-The check compares supplied, valid values and accepts equality. In a table, it compares values from the same row.
+The check compares supplied, valid values and accepts equality by default. In a table, it compares values from the same row.
 
 ```yaml
 minimum_length:
@@ -696,6 +713,8 @@ minimum_length:
 ```
 
 A sample row with both lengths set to `2` passes. A minimum of `3` paired with a maximum of `2` produces a finding.
+
+Use `maximum_field: {field: maximum_length, exclusive: true}` to require the minimum length to be strictly smaller.
 
 ## 11 Catalogue bindings (`reference`) {#catalogue-bindings}
 
