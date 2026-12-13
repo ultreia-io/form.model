@@ -524,6 +524,14 @@ fields:
 
 A length of `0` still requires a unit.
 
+> **Convention over configuration**
+>
+> Omit `severity` to report a constraint violation as an error. Set it to
+> `warning` or `info` on the constraint itself to change how a finding is
+> reported. For `enum`, `pattern` and the four bounds, use the mapping form
+> when setting severity. For `sequence`, add `severity` alongside `start`
+> and `group_by`.
+
 ### 10.1 Mandatory value (`mandatory`) {#mandatory}
 
 Set `mandatory: true` when a fixed cell or a field in each record must have a value. The default is `false`.
@@ -567,20 +575,22 @@ Table: Syntax of `enum`
 | ------------- | -------- | --------------------------------------- | ---------------------------- |
 | `values`      | Yes      | Lists the allowed values.               | A non-empty list.            |
 | `ignore_case` | No       | Controls case matching for text fields. | `true` (default) or `false`. |
+| `severity`    | No       | Sets the severity of a value outside the list. | `error` (default), `warning` or `info`. |
 
 ```yaml
 unit:
   type: string
   enum:
     values: [cm, m]
-    ignore_case: true
+    severity: warning
 ```
 
 Supply a non-empty list of distinct, non-null values matching the field type and its bounds and pattern.
 
 > **Convention over configuration**
 >
-> Only text fields (`string` and `email`) use `ignore_case`, which defaults to `true`. In that case, you can use the shortcut version.
+> Use the list shorthand when the default severity and case matching are
+> suitable. Text fields match case-insensitively by default.
 >
 > ```yaml
 > unit:
@@ -620,6 +630,7 @@ Table: Syntax of `sequence`
 | ---------- | -------- | --------------------------------------------------------------- |
 | `start`    | Yes      | The first integer in each group’s sequence.                     |
 | `group_by` | Yes      | A non-empty list of distinct field names on the same sheet.     |
+| `severity` | No       | `error` (default), `warning` or `info`. |
 
 ```yaml
 sample_no:
@@ -656,6 +667,18 @@ observation_id:
   pattern: '^OBS-[0-9]{3}$'
 ```
 
+An expression alone uses `error` severity. Use a mapping with `value` to set a
+different severity for findings from this check.
+
+```yaml
+observation_id:
+  type: string
+  pattern: {value: '^OBS-[0-9]{3}$', severity: warning}
+```
+
+The supported severities are `error`, `warning` and `info`. A mapping with no
+`severity` also defaults to `error`.
+
 For a text field with both a four-digit pattern and consecutively numbered values, `"0001"` and `"0003"` both match the pattern. The sequence check expects `"0002"` on the second row.
 
 ### 10.7 Minimum value (`minimum`) {#minimum}
@@ -671,6 +694,8 @@ count:
 The count must be greater than or equal to zero. All four bounds allow equality by default. Set `exclusive: true` to require a strict comparison.
 
 For example, `minimum: {value: 0, exclusive: true}` requires a positive value.
+Use `severity: warning` in the same mapping to report a warning when the check
+finds a zero or negative value.
 
 ### 10.8 Maximum value (`maximum`) {#maximum}
 
@@ -714,7 +739,7 @@ minimum_length:
 
 A sample row with both lengths set to `2` passes. A minimum of `3` paired with a maximum of `2` produces a finding.
 
-Use `maximum_field: {field: maximum_length, exclusive: true}` to require the minimum length to be strictly smaller.
+Use `maximum_field: {field: maximum_length, exclusive: true}` to require the minimum length to be strictly smaller. Include `severity: warning` in the mapping to report a warning for a value outside the bound.
 
 ## 11 Catalogue bindings (`reference`) {#catalogue-bindings}
 

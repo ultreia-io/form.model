@@ -341,13 +341,15 @@ semantic_check <- function(d, add) {
           add(path, paste0("unknown grouping field: ", name))
         if (field_name %in% groups) add(path, "sequence cannot group by itself")
       }
+      pattern <- constraints$pattern
+      if (is.list(pattern)) pattern <- pattern$value
       pattern_ok <- TRUE
-      if (!is.null(constraints$pattern)) {
+      if (!is.null(pattern)) {
         if (!field$type %in% c("string", "email", "date", "datetime")) {
           add(paste0(field_path, ".pattern"), "pattern requires a text or temporal field")
         }
         pattern_ok <- tryCatch({
-          withCallingHandlers(grepl(constraints$pattern, "", perl = TRUE),
+          withCallingHandlers(grepl(pattern, "", perl = TRUE),
                               warning = function(w) stop(conditionMessage(w)))
           TRUE
         }, error = function(e) FALSE)
@@ -383,8 +385,8 @@ semantic_check <- function(d, add) {
           if (!is.null(upper) && value > upper) add(labels[[j]], "value above maximum")
           if (upper_open && value == upper) add(labels[[j]], "value equals exclusive maximum")
         }
-        if (is.character(value) && !is.null(constraints$pattern) && pattern_ok &&
-            !grepl(constraints$pattern, value, perl = TRUE)) {
+        if (is.character(value) && !is.null(pattern) && pattern_ok &&
+            !grepl(pattern, value, perl = TRUE)) {
           add(labels[[j]], "value does not match pattern")
         }
       }

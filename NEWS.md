@@ -1,3 +1,8 @@
+# form.model 0.14.0
+
+* Set `severity` on `pattern`, `enum`, `sequence` and the four field bounds.
+* Constraint violations are errors by default.
+
 # form.model 0.13.0
 
 * Set a lower bound from another field with `minimum_field`.

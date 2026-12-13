@@ -337,3 +337,61 @@ test_that("YAML bounds check companion types, exclusive endpoints and enum value
   expect_error(model_with("minimum: 2, maximum: {value: 2, exclusive: true}"), "equal bounds")
   expect_error(model_with("minimum: {value: 2, exclusive: true}, enum: [2]"), "minimum")
 })
+
+test_that("YAML patterns accept a scalar or a mapping with severity", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model_with <- function(properties) {
+    writeLines(c('schema_version: "1.0.0"', 'form: {id: survey, version: "1", kind: workbook}',
+      "sheets:", "  Records:", "    layout: {kind: table, start_row: 1}", "    fields:",
+      paste0("      code: {type: string, ", properties, "}")), path)
+    read_form_model(path)
+  }
+
+  scalar <- model_with("pattern: '^OBS-[0-9]+$'")
+  expect_identical(get_form_field(scalar, "Records.code")$pattern, "^OBS-[0-9]+$")
+  for (severity in c("error", "warning", "info")) {
+    model <- model_with(paste0("pattern: {value: '^OBS-[0-9]+$', severity: ", severity, "}"))
+    expect_identical(get_form_field(model, "Records.code")$pattern,
+      list(value = "^OBS-[0-9]+$", severity = severity))
+  }
+  expect_s3_class(model_with("pattern: {value: '^OBS-[0-9]+$'}"), "form_model")
+  expect_error(model_with("pattern: {value: '^OBS-[0-9]+$', severity: notice}"),
+    "pattern.severity", fixed = TRUE)
+  expect_error(model_with("pattern: {severity: warning}"), "value", fixed = TRUE)
+  expect_error(model_with("pattern: {value: '[', severity: warning}"),
+    "invalid PCRE regular expression", fixed = TRUE)
+  expect_error(model_with("pattern: {value: '^OBS-[0-9]+$', severity: warning}, enum: [invalid]"),
+    "value does not match pattern", fixed = TRUE)
+})
+
+test_that("enum, bounds and sequence accept valid YAML severities", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  header <- c('schema_version: "1.0.0"', 'form: {id: survey, version: "1", kind: workbook}',
+    "sheets:", "  Records:", "    layout: {kind: table, start_row: 1}", "    fields:",
+    "      group: {type: string}", "      lower: {type: integer}", "      upper: {type: integer}",
+    "      metric:", "        type: integer")
+  constraints <- c(
+    enum = "{values: [2, 4], severity: warning}",
+    minimum = "{value: 0, severity: warning}",
+    maximum = "{value: 10, exclusive: true, severity: warning}",
+    minimum_field = "{field: lower, severity: warning}",
+    maximum_field = "{field: upper, exclusive: true, severity: warning}",
+    sequence = "{start: 1, group_by: [group], severity: warning}")
+  model_with <- function(values) {
+    writeLines(c(header, paste0("        ", names(values), ": ", values)), path)
+    read_form_model(path)
+  }
+
+  field <- get_form_field(model_with(constraints), "Records.metric")
+  expect_identical(field$enum, list(2L, 4L))
+  expect_identical(field$enum_severity, "warning")
+  for (control in setdiff(names(constraints), "enum")) {
+    expect_identical(field[[control]]$severity, "warning")
+  }
+
+  for (control in names(constraints)) {
+    invalid <- constraints
+    invalid[[control]] <- sub("warning", "notice", invalid[[control]], fixed = TRUE)
+    expect_error(model_with(invalid), paste0(".fields.metric.", control, ".severity"), fixed = TRUE)
+  }
+})
