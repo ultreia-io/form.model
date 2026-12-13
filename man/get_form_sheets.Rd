@@ -27,9 +27,10 @@ names, in the same order.
 \code{unique_key} preserves an ordered key whose complete values must be unique.
 \code{at_least_one} preserves selected fields and optional severity (default error);
 populated rows must supply at least one selected value.
-A field's \code{enum} contains its allowed values; \code{enum_ignore_case} is present
-when the model explicitly sets the option. The default comparison for
-strings and email addresses ignores case.
+A field's \code{enum} contains its allowed values. The field includes
+\code{enum_ignore_case} and \code{enum_severity} when the model explicitly sets
+those options. By default, text comparisons ignore case and violations
+have error severity.
 Use \code{\link[=form_definition]{form_definition()}} for the original declarations.
 }
 \examples{
