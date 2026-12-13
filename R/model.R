@@ -267,9 +267,10 @@ get_form_metadata <- function(model) {
 #'   `unique_key` preserves an ordered key whose complete values must be unique.
 #'   `at_least_one` preserves selected fields and optional severity (default error);
 #'   populated rows must supply at least one selected value.
-#'   A field's `enum` contains its allowed values; `enum_ignore_case` is present
-#'   when the model explicitly sets the option. The default comparison for
-#'   strings and email addresses ignores case.
+#'   A field's `enum` contains its allowed values. The field includes
+#'   `enum_ignore_case` and `enum_severity` when the model explicitly sets
+#'   those options. By default, text comparisons ignore case and violations
+#'   have error severity.
 #'   Use [`form_definition()`][form.model::form_definition] for the original declarations.
 #' @examples
 #' # Load the bundled survey model.
@@ -286,6 +287,7 @@ get_form_sheets <- function(model) {
       if (!is.null(names(enum))) {
         field$enum <- enum$values
         field$enum_ignore_case <- enum$ignore_case
+        field$enum_severity <- enum$severity
       }
       field
     })

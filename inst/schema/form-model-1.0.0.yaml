@@ -16,6 +16,9 @@ definitions:
     ref: text
   boolean:
     type: boolean
+  finding_severity:
+    type: string
+    enum: [error, warning, info]
   number:
     type: number
   positive:
@@ -78,6 +81,7 @@ definitions:
         items:
           ref: id
         min_items: 1
+      severity: {ref: finding_severity}
   enum_values:
     type: sequence
     items:
@@ -94,6 +98,14 @@ definitions:
         ref: enum_values
       ignore_case:
         ref: boolean
+      severity: {ref: finding_severity}
+  field_pattern:
+    type: mapping
+    shorthand: {ref: text}
+    required: [value]
+    properties:
+      value: {ref: text}
+      severity: {ref: finding_severity}
   numeric_bound:
     type: mapping
     shorthand: {ref: number}
@@ -101,6 +113,7 @@ definitions:
     properties:
       value: {ref: number}
       exclusive: {ref: boolean}
+      severity: {ref: finding_severity}
   field_bound:
     type: mapping
     shorthand: {ref: id}
@@ -108,6 +121,7 @@ definitions:
     properties:
       field: {ref: id}
       exclusive: {ref: boolean}
+      severity: {ref: finding_severity}
   field:
     type: mapping
     required:
@@ -140,9 +154,9 @@ definitions:
         ref: field_bound
       sequence:
         ref: sequence_rule
-      # A PCRE expression for string, email, date or datetime values.
+      # A PCRE expression with optional finding severity.
       pattern:
-        ref: text
+        ref: field_pattern
       # Checks uniqueness of supplied values in a table column when true.
       unique:
         ref: boolean
